@@ -35,8 +35,14 @@ are nonnegative. No depth or elevation column is present. Waveform
 `data_quality` is `Q` for DET and `D` for REQ. Identity strings preserve
 leading zeros. Known blank waveform location is two ASCII spaces.
 
-GPS fixes and pressure observations retain their measured times. Crossings
-use a derived time and no clock correction field. A waveform's derived time
+GPS fixes and pressure observations retain their measured times. Crossing rows have
+no clock correction field.
+
+For crossing rows, `derived_time` is the epoch of the position anchor used by
+Automaid. When the close-fix fallback applies, it equals the retained GPS fix
+time and can differ from the pressure-interpolated threshold-crossing time.
+
+A waveform's derived time
 is its corrected first-sample time. Its original time can be recovered by
 subtracting `time_correction_applied` at the precision of the stored values.
 A `gps` row's `clock_offset` is instrument time minus GPS time at that fix.
