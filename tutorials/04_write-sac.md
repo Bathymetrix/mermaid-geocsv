@@ -33,14 +33,14 @@ if root.name in {"docs", "tutorials"}:
 example_dir = root / "data/fixtures/P0006/waveforms"
 waveform_path = example_dir / "20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed"
 trace = read_waveforms(str(waveform_path))[0]
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc2/P0006.geocsv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
 geocsv.associate(trace, tables, create_sac_header=True)
 print(trace.stats.sac)
 ```
 
 `create_sac_header=True` requires an absent `stats.sac`. It creates ObsPy's
 standard headers and adds station latitude, longitude, and approximate MERMAID
-station depth (`stdp = measured_pressure / 100`). The rc2 export leaves `stel` undefined.
+station depth (`stdp = measured_pressure / 100`). The rc3 export leaves `stel` undefined.
 Depth is in metres positive downward, with pressure in mbar (100 mbar approximately 1 m).
 These are station-location `st*` projections; earthquake-source `ev*` headers
 are not populated. The [SAC mapping](../docs/sac.md#geographic-mapping) defines

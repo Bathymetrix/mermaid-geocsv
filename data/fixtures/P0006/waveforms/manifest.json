@@ -6,7 +6,7 @@
   "examples": [
     {
       "source_record_index": 98,
-      "source_line_number": 112,
+      "source_line_number": 113,
       "basename": "20180629T170731.06_5B3F1904.MER.DET.WLT5",
       "association_type": "single_segment",
       "mseed": {
@@ -14,14 +14,14 @@
         "source_path": "/Users/jdsimon/mermaid/waveforms/mseed/20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0002_20180628-19h20m09s/20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed",
         "size_bytes": 20480,
-        "sha256": "2ab20a4011fef0b0af57a00a89e904d538766bbcac14553246c0a0bb6eb69cdb"
+        "sha256": "25245464aebc0d4695fdb7e596d23f04d8a8d3fb11617a552d28883b3bb37ce7"
       },
       "sac": {
         "path": "20180629T170731.06_5B3F1904.MER.DET.WLT5.sac",
         "source_path": "/Users/jdsimon/mermaid/waveforms/sac/20180629T170731.06_5B3F1904.MER.DET.WLT5.sac",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0002_20180628-19h20m09s/20180629T170731.06_5B3F1904.MER.DET.WLT5.sac",
         "size_bytes": 19960,
-        "sha256": "3fe0f916ae874f3497f8db86258d10c265392423681aa686b9dc873feb3e47e0"
+        "sha256": "3f370b06de5e2d2424ffa8b7a662c35b5de24ebc7aa3a52970bab1a9396fa2e0"
       },
       "request": {
         "parameters": {
@@ -60,7 +60,7 @@
     },
     {
       "source_record_index": 169,
-      "source_line_number": 183,
+      "source_line_number": 184,
       "basename": "20180712T065158.06_5B4748AE.MER.DET.WLT5",
       "association_type": "single_segment",
       "mseed": {
@@ -68,14 +68,14 @@
         "source_path": "/Users/jdsimon/mermaid/waveforms/mseed/20180712T065158.06_5B4748AE.MER.DET.WLT5.mseed",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0003_20180706-07h25m40s/20180712T065158.06_5B4748AE.MER.DET.WLT5.mseed",
         "size_bytes": 20480,
-        "sha256": "b6538bb837339a4aaa9fc64d0d8ac0101a7e7b23444ba7d6971575e741c56cbc"
+        "sha256": "9e8bcbad984c6f8f3398a5dfc7a78b533b7bb5c7ede10896e4f1f96e10de5b26"
       },
       "sac": {
         "path": "20180712T065158.06_5B4748AE.MER.DET.WLT5.sac",
         "source_path": "/Users/jdsimon/mermaid/waveforms/sac/20180712T065158.06_5B4748AE.MER.DET.WLT5.sac",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0003_20180706-07h25m40s/20180712T065158.06_5B4748AE.MER.DET.WLT5.sac",
         "size_bytes": 18424,
-        "sha256": "1c3438a9ce3abd469c1cf615f8d76ac4abeaaff1243a8382f1e2ab7f456e6e67"
+        "sha256": "1fd6a4d02bbf835f03d851bfd0c82ffa44c3a6756e3434a8aa997584a0ee2c2a"
       },
       "request": {
         "parameters": {
@@ -114,7 +114,7 @@
     },
     {
       "source_record_index": 239,
-      "source_line_number": 253,
+      "source_line_number": 254,
       "basename": "20180715T224815.06_5B4C1D4F.MER.DET.WLT5",
       "association_type": "single_segment",
       "mseed": {
@@ -122,14 +122,14 @@
         "source_path": "/Users/jdsimon/mermaid/waveforms/mseed/20180715T224815.06_5B4C1D4F.MER.DET.WLT5.mseed",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0004_20180712-12h26m18s/20180715T224815.06_5B4C1D4F.MER.DET.WLT5.mseed",
         "size_bytes": 24576,
-        "sha256": "f376b17a8c9754611d20ae2e0d3e7f9e13e8ba82a9c3c3aed8b27331937a6d28"
+        "sha256": "09fef98538580363f43118dd1eaf1fee15bb220549b3820a2bdca8f41e17f642"
       },
       "sac": {
         "path": "20180715T224815.06_5B4C1D4F.MER.DET.WLT5.sac",
         "source_path": "/Users/jdsimon/mermaid/waveforms/sac/20180715T224815.06_5B4C1D4F.MER.DET.WLT5.sac",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0004_20180712-12h26m18s/20180715T224815.06_5B4C1D4F.MER.DET.WLT5.sac",
         "size_bytes": 22392,
-        "sha256": "015a15882d3e17784de56f843eb9e59051c38c52104206a10116c402f16d5775"
+        "sha256": "e55784292ce8e7e3e1f85ee3b110eb185c8efa006aeffa81a101b52ef6ad50fb"
       },
       "request": {
         "parameters": {
@@ -166,5 +166,7 @@
       },
       "download_minus_original_start_ns": -1000
     }
-  ]
+  ],
+  "processed_revision": "d5069f4206c0b7e51695bb8131008773146f4701",
+  "originals_refreshed": "2026-12-22"
 }

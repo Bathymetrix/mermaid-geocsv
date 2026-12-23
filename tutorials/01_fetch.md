@@ -1,6 +1,6 @@
 # Fetch GeoCSV files
 
-After an rc2 testing snapshot is activated, use this example to fetch verified
+After an rc3 testing snapshot is activated, use this example to fetch verified
 metadata from the testing collection.
 
 Companions: [Markdown](01_fetch.md) · [Notebook](01_fetch.ipynb).
@@ -14,7 +14,7 @@ source .venv/bin/activate
 python -m pip install .
 ```
 
-The examples require mermaid-geocsv 0.30.0 or newer for rc2 payloads.
+The examples require mermaid-geocsv 0.31.0 or newer for rc3 payloads.
 Internet access is required. Tests replay small, exact snapshot prefixes
 through a local HTTP server; live downloads contain complete instrument histories.
 See [installation and notebook setup](../docs/installation.md).

@@ -16,9 +16,12 @@ headers are in `manifest.json`. `earthscope.mseed` is the exact response body:
 The manifest is sufficient to repeat the request as a separate live experiment;
 a later service response need not have identical bytes or segmentation.
 
-Association uses the [rc2 P0006 prefix](../../../../data/fixtures/schema-1.0.0-rc2/P0006.geocsv).
-The [subset manifest](../../../../data/fixtures/schema-1.0.0-rc2/manifest.json)
-preserves the source index and the export hash.
+Association uses the [rc3 P0006 prefix](../../../../data/fixtures/schema-1.0.0-rc3/P0006.geocsv).
+The [subset manifest](../../../../data/fixtures/schema-1.0.0-rc3/manifest.json)
+preserves the source index and the export hash. The original pairs were refreshed
+from processed commit `d5069f4206c0b7e51695bb8131008773146f4701`. The
+REQ row names `06_5B773AE6.MER`; the paired reference is the repeated
+transmission in `06_5B6DEF16.MER`.
 
 ## Observed response and expected behavior
 

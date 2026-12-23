@@ -39,7 +39,7 @@ This repository does not handle earthquake parameters. Do not add earthquake-sou
 parameter inference, calculations, projections, or header mappings, including
 earthquake origin, hypocentre, depth, or magnitude. Geographic metadata describe
 MERMAID receiver (station) locations. The approximation 100 mbar per metre
-supplies station depth in SAC `stdp`. Rc2 uses `measured_pressure` for depth,
+supplies station depth in SAC `stdp`. Rc3 uses `measured_pressure` for depth,
 leaves coordinate elevation absent, and leaves SAC `stel` undefined.
 Optional SAC projections populate only
 `stla`, `stlo`, and `stdp`; never populate earthquake-source `ev*` headers.
@@ -75,7 +75,7 @@ float directories contain paired SAC/MiniSEED waveforms and GeoCSV metadata
 repository is authorized. Never write, rename, delete, regenerate, or otherwise
 modify anything in that source tree without the user's express instruction.
 Document fixture provenance. Copy the paired waveform formats for each
-selected example. Use small, byte-preserving rc2 subsets for ordinary tests.
+selected example. Use small, byte-preserving rc3 subsets for ordinary tests.
 Record the source hash and the mapping from subset indices to original
 source-record indices. Retain nearby candidates and measurement context.
 Full-corpus validation belongs to the publisher and uses a separate source
@@ -267,8 +267,11 @@ not compatibility targets. Do not reproduce their incidental limitations.
 `docs/format-spec.md` is the payload authority. Producer source precedence and
 clock behavior are documented in `../automaid/docs/geocsv.md` and its clock
 matrix. Keep all four repositories synchronized before suggesting commit messages.
-Only MERMAID GeoCSV 1.0.0-rc2 is supported. Preserve literal two-space waveform
+Only MERMAID GeoCSV 1.0.0-rc3 is supported. Preserve literal two-space waveform
 location. Missing required source values raise without defaults.
+GPS, pressure and waveform rows retain their required original `source_filename`;
+crossings have no source filename. Preserve LOG GPS HDOP and VDOP and MER GPS
+clock offsets as optional observations, including large negative reset offsets.
 
 Documentation and tutorial filenames use lowercase kebab-case. Retain
 the conventional `README.md`, `LICENSE`, and `AGENTS.md` names.
@@ -331,7 +334,7 @@ be unique. Use `measured_time` and `derived_time` as declared.
 Require the schema's UTC `Z` timestamp spelling with six
 fractional digits; never infer a timezone for invalid or incomplete input.
 The digit count defines display format, not clock accuracy or measurement
-precision. Require dataset-first GeoCSV 2.0 and the MERMAID 1.0.0-rc2 schema
+precision. Require dataset-first GeoCSV 2.0 and the MERMAID 1.0.0-rc3 schema
 declaration. Preserve the exact revision and raw comments in provenance. Trim
 only header syntax padding, including each metadata list value; data cells
 retain their literal contents. Missing, repeated or unsupported declarations raise.

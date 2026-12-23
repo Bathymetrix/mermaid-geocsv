@@ -9,13 +9,15 @@ and optionally create SAC station location headers for writing with ObsPy.
 
 Geographic metadata describe the MERMAID receiver (station), including its
 approximate depth from water pressure. Optional SAC projections populate only
-`stla`, `stlo`, `stel`, and `stdp`. Earthquake-source metadata and `ev*` header
+`stla`, `stlo`, and `stdp`. Earthquake-source metadata and `ev*` header
 projections are outside this package's scope.
 
-The reader uses the [MERMAID GeoCSV 1.0.0-rc2 schema](docs/format-spec.md).
-It returns typed pandas tables with 18 columns, separate measured and derived
+The reader uses the [MERMAID GeoCSV 1.0.0-rc3 schema](docs/format-spec.md).
+It returns typed pandas tables with 21 columns, separate measured and derived
 values, and source order and provenance. Two literal location spaces represent
-a known blank code. GPS fixes and signed gauge pressure readings are preserved.
+a known blank code. GPS fixes retain available clock offsets (MER) or HDOP and
+VDOP (LOG). Signed gauge pressure readings are preserved. GPS, pressure and
+waveform records retain their original source filenames.
 Waveform rows supply estimated position and measured pressure where available.
 Coordinate elevation is absent and SAC `stel` is undefined.
 
@@ -45,7 +47,7 @@ from mermaid import geocsv
 
 from pathlib import Path
 
-path = Path("data/fixtures/schema-1.0.0-rc2/P0006.geocsv")
+path = Path("data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
 records, = geocsv.read(path)
 print(records.head())
 ```
@@ -91,8 +93,8 @@ associates their metadata, and compares SAC exports with independent fixtures.
 | Plot and analyze records | Use pandas and Matplotlib downstream. | [06_plotting.md](tutorials/06_plotting.md) | [06_plotting.ipynb](tutorials/06_plotting.ipynb) |
 
 The public testing workflow uses immutable, manifest-pinned snapshots.
-The fetch tutorial applies after a testing snapshot is activated. Unit tests
-serve rc2 fixtures over local HTTP and replay saved EarthScope responses.
+The fetch tutorial applies after an rc3 testing snapshot is activated. Unit tests
+serve rc3 fixtures over local HTTP and replay saved EarthScope responses.
 See [hosting](docs/hosting.md) and [fetch](docs/fetch.md).
 
 Detailed matching rules, association reports, SAC precision and provenance

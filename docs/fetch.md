@@ -119,6 +119,6 @@ tests do not require public hosting.
 ## Payload
 
 Fetch verifies files using the manifest's byte counts and SHA-256 hashes.
-`read` validates their dataset-first GeoCSV 2.0 header and MERMAID rc2 schema.
+`read` validates their dataset-first GeoCSV 2.0 header and MERMAID rc3 schema.
 The [fetch tutorial](../tutorials/01_fetch.md) covers testing collections and
-release pinning, and the unit tests use rc2 fixtures served over local HTTP.
+release pinning, and the unit tests use rc3 fixtures served over local HTTP.

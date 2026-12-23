@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from mermaid import geocsv
 
-FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc2/example.geocsv'
+FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc3/example.geocsv'
 
 
 def payload(rows=None, headers=None):
@@ -31,7 +31,7 @@ def test_complete_example_types_order_and_provenance(tmp_path):
     source = tmp_path / 'source.geocsv'
     source.write_bytes(payload())
     frame, = geocsv.read(source)
-    assert frame.shape == (8, 18)
+    assert frame.shape == (8, 21)
     assert frame.index.equals(pd.RangeIndex(8, name='source_index'))
     assert str(frame.measured_time.dtype) == 'datetime64[ns, UTC]'
     assert frame.sample_count.dtype == 'Int64'
@@ -43,7 +43,7 @@ def test_complete_example_types_order_and_provenance(tmp_path):
     assert frame.time_correction_applied.loc[7] == 1.5
     metadata = frame.attrs['geocsv']
     assert metadata.source_path == source.resolve()
-    assert metadata.schema_version == '1.0.0-rc2'
+    assert metadata.schema_version == '1.0.0-rc3'
     assert metadata.created == '2026-10-29T00:00:00.123456Z'
     assert metadata.field_units['measured_pressure'] == 'mbar'
     assert dict(metadata.datetime_resolution_ns['measured_time']) == dict.fromkeys([0, 1, 5, 6], 1000)
@@ -67,10 +67,10 @@ def test_literal_strings_and_csv_escaping(literal):
 
 
 @pytest.mark.parametrize('field,value', [
-    (5, ''), (5, ' '), (12, ''), (12, '-1'), (14, '0'),
-    (15, '0'), (15, '1.0'), (15, '9223372036854775808'), (17, ''),
-    (10, '91'), (11, '-181'), (10, 'nan'), (10, 'inf'), (10, '1e999'),
-    (10, '1e-999'), (10, ' 1'), (16, '0'), (7, 'M'), (0, 'unknown'),
+    (5, ''), (5, ' '), (14, ''), (14, '-1'), (16, '0'),
+    (17, '0'), (17, '1.0'), (17, '9223372036854775808'), (19, ''),
+    (12, '91'), (13, '-181'), (12, 'nan'), (12, 'inf'), (12, '1e999'),
+    (12, '1e-999'), (12, ' 1'), (18, '0'), (7, 'M'), (0, 'unknown'),
 ])
 def test_invalid_recording_row(field, value):
     with pytest.raises(geocsv.GeoCSVError):
@@ -116,7 +116,7 @@ def test_mixed_file_identity_rejected(field):
         geocsv.read(payload(rows=lambda rows: rows[1].__setitem__(field, 'other')))
 
 
-@pytest.mark.parametrize('mutation', [lambda b: b + b'\n', lambda b: b + b'#comment\n', lambda b: b + b'#dataset: GeoCSV\n', lambda b: b[:-1], lambda b: b.replace(b'waveform,', b'unknown,'), lambda b: b.replace(b'type,measured_time', b'type,start_time'), lambda b: b.replace(b',seconds,seconds\n', b',seconds,meters\n')])
+@pytest.mark.parametrize('mutation', [lambda b: b + b'\n', lambda b: b + b'#comment\n', lambda b: b + b'#dataset: GeoCSV\n', lambda b: b[:-1], lambda b: b.replace(b'waveform,', b'unknown,'), lambda b: b.replace(b'type,measured_time', b'type,start_time'), lambda b: b.replace(b',seconds,seconds,unitless\n', b',seconds,meters,unitless\n')])
 def test_invalid_structure(mutation):
     with pytest.raises(geocsv.GeoCSVError):
         geocsv.read(mutation(payload()))
@@ -145,10 +145,10 @@ def test_malformed_quotes(record):
 
 
 def test_signed_gauge_measurement_is_preserved_without_changing_depth_rules():
-    frame, = geocsv.read(payload(rows=lambda rows: rows[2].__setitem__(12, '-1')))
+    frame, = geocsv.read(payload(rows=lambda rows: rows[2].__setitem__(14, '-1')))
     assert frame.loc[1, 'measured_pressure'] == -1
     with pytest.raises(geocsv.GeoCSVError):
-        geocsv.read(payload(rows=lambda rows: rows[3].__setitem__(13, '-1')))
+        geocsv.read(payload(rows=lambda rows: rows[3].__setitem__(15, '-1')))
 
 
 @pytest.mark.parametrize('year', ['0001', '9999'])
@@ -160,9 +160,10 @@ def test_valid_gregorian_epochs_outside_nanosecond_storage_range(year):
     assert frame.measured_time.iloc[0].microsecond == 123456
 
 
-def test_unsupported_schema_declaration_rejected():
+@pytest.mark.parametrize('declaration', [b'unknown schema', b'MERMAID GeoCSV v1.0.0-rc2'])
+def test_unsupported_schema_declaration_rejected(declaration):
     with pytest.raises(geocsv.GeoCSVError, match='schema'):
-        geocsv.read(payload().replace(b'MERMAID GeoCSV v1.0.0-rc2', b'unknown schema'))
+        geocsv.read(payload().replace(b'MERMAID GeoCSV v1.0.0-rc3', declaration))
 
 
 def test_header_padding_is_normalized_without_trimming_data_or_raw_comments():

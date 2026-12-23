@@ -5,7 +5,8 @@ read-only `$MERMAID/waveforms/mseed/` references. Their paired SAC files are
 copied from `$MERMAID/waveforms/sac/` as independent comparison references;
 they are not association inputs. The symlinks resolve into
 `$MERMAID/processed/452.020-P-0045/0210_20220112-22h43m00s/`.
-No source files or symlinks were modified. No merged waveform is stored.
+The original pairs were refreshed from processed commit
+`d5069f4206c0b7e51695bb8131008773146f4701`. No merged waveform is stored.
 
 `manifest.json` records source and resolved paths, byte counts, SHA-256 hashes,
 original waveform headers, and the expected merge. Its day inventory contains
@@ -24,9 +25,9 @@ segments span only about 31 minutes 53 seconds. Earlier RAW data has location
 `10` and a different sample rate. Do not bridge gaps, relabel locations, or
 resample simply to obtain a longer example.
 
-The [rc2 P0045 subset](../../../../data/fixtures/schema-1.0.0-rc2/P0045.geocsv)
-contains these two source acquisitions at subset indices 2 and 3.
-The [subset manifest](../../../../data/fixtures/schema-1.0.0-rc2/manifest.json)
+The [rc3 P0045 subset](../../../../data/fixtures/schema-1.0.0-rc3/P0045.geocsv)
+contains these two source acquisitions at subset indices 4 and 5.
+The [subset manifest](../../../../data/fixtures/schema-1.0.0-rc3/manifest.json)
 records the source export indices.
 
 The [association tutorial](../../../../tutorials/03_associate.md) merges the
@@ -41,7 +42,7 @@ a statement that the original grids were identical.
 Strict association rejects the changed count.
 `allow_first_segment=True` succeeds without a time-tolerance override:
 source ranges `[0, 9696)` and `[9683, 45683)` uniquely fit within half a
-waveform interval, approximately 24.991 ms. It attaches subset row 2 with type
+waveform interval, approximately 24.991 ms. It attaches subset row 4 with type
 `anchor_segment` without changing the source row or merged samples. Strict start
 matching, containing-anchor uniqueness, counts, rates and full coverage still
 apply. No clock accuracy or acquisition reconstruction is inferred.

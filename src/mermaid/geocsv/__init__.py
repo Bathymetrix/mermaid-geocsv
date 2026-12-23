@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.30.0"
+__version__ = "0.31.0"
 
 __all__ = [
     "__version__",
@@ -58,7 +58,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         and creates ObsPy's fresh SAC baseline plus ``stla``, ``stlo``, ``stel``,
         and ``stdp`` where supplied by the schema. Station depth is
         approximately ``measured_pressure / 100`` metres positive downward
-        for rc2, with pressure in mbar. Earthquake-source ``ev*`` fields are not populated.
+        for rc3, with pressure in mbar. Earthquake-source ``ev*`` fields are not populated.
         Missing pressure is allowed only for source data_quality D, leaving
         station depth undefined. Write with ObsPy's ``Trace.write`` or ``Stream.write``.
 
@@ -67,7 +67,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     None
         Each trace receives fresh ``stats.geocsv`` and ``stats.coordinates``
         containers, plus ``stats.sac`` when requested. Samples and native waveform
-        headers are preserved. In rc2, coordinate elevation is absent and SAC
+        headers are preserved. In rc3, coordinate elevation is absent and SAC
         stel is undefined.
 
     Raises

@@ -18,25 +18,25 @@ from mermaid import geocsv
 ROOT = Path(__file__).resolve().parents[1]
 TUTORIALS = ROOT / "tutorials"
 NAMES = sorted(path.stem for path in TUTORIALS.glob("*.md"))
-RC2_FIXTURES = ROOT / "data/fixtures/schema-1.0.0-rc2"
-RC2_MANIFEST = json.loads((RC2_FIXTURES / "manifest.json").read_text())
+RC3_FIXTURES = ROOT / "data/fixtures/schema-1.0.0-rc3"
+RC3_MANIFEST = json.loads((RC3_FIXTURES / "manifest.json").read_text())
 
 
 @pytest.fixture
 def tutorial_collection(tmp_path):
-    """Serve the rc2 tutorial subsets through the testing download protocol."""
+    """Serve the rc3 tutorial subsets through the testing download protocol."""
     directory = tmp_path / "http"
-    release_id = RC2_MANIFEST["created"]
+    release_id = RC3_MANIFEST["created"]
     component = release_id.replace(":", "-")
     release = directory / "releases" / component
     release.mkdir(parents=True)
     entries = []
-    for entry in RC2_MANIFEST["files"]:
-        content = (RC2_FIXTURES / entry["path"]).read_bytes()
+    for entry in RC3_MANIFEST["files"]:
+        content = (RC3_FIXTURES / entry["path"]).read_bytes()
         (release / entry["path"]).write_bytes(content)
         entries.append(dict(instrument_id=entry["station"], filename=entry["path"],
                             size_bytes=len(content), sha256=hashlib.sha256(content).hexdigest(),
-                            provenance={"notes": "Offline rc2 tutorial subset"}))
+                            provenance={"notes": "Offline rc3 tutorial subset"}))
     (release / "manifest.json").write_text(json.dumps(dict(
         release_id=release_id, testing_only=True, files=entries)))
     (directory / "latest.json").write_text(json.dumps(dict(
@@ -117,7 +117,7 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         fixtures = ROOT / "data/fixtures/P0006/waveforms"
         manifest = json.loads((fixtures / "manifest.json").read_text())
         waveform_requests = []
-        source, = geocsv.read(RC2_FIXTURES / "P0006.geocsv")
+        source, = geocsv.read(RC3_FIXTURES / "P0006.geocsv")
 
         def replay_waveforms(**kwargs):
             example = manifest["examples"][len(waveform_requests)]
@@ -175,7 +175,7 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         combined, = namespace["combined"]
         assert combined.stats.npts == 45683
         assert combined.stats.geocsv.association.type == "anchor_segment"
-        assert combined.stats.geocsv.source_index == 2
+        assert combined.stats.geocsv.source_index == 4
         assert len(combined.stats.geocsv.association.coverage_segments) == 2
     if operation == "write-sac":
         import numpy as np
@@ -196,7 +196,7 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         saved = namespace["saved"]
         assert [item.provenance.instrument_id for item in saved] == ["P0006", "P0045"]
         assert all(item.path.is_file() for item in saved)
-        assert namespace["pinned"][0].provenance.release_id == RC2_MANIFEST["created"]
+        assert namespace["pinned"][0].provenance.release_id == RC3_MANIFEST["created"]
         assert namespace["pinned"][0].content == namespace["downloads"][0].content
     if operation == "earthscope":
         assert waveform_requests == [98, 169, 239]

@@ -32,16 +32,16 @@ The examples use three isolated DET segments with complete pressure metadata:
 | 169 | 2018-07-12T06:51:58.293418Z | 4,448 | 0 |
 | 239 | 2018-07-15T22:48:15.969095Z | 5,440 | −1 |
 
-These are zero-based data-record indices in the included P0006 rc2 prefix.
+These are zero-based data-record indices in the included P0006 rc3 prefix.
 The prefix preserves the indices of the complete producer export. The producer supplies six-digit source epochs;
 display width does not establish clock accuracy. All three associate as
 `single_segment`. The [association tutorial](03_associate.md#3-associate-a-clipped-window)
 demonstrates `anchor_segment` and a
 [combined window](03_associate.md#4-associate-a-combined-window).
 
-## 1. Open the matching rc2 GeoCSV fixture
+## 1. Open the matching rc3 GeoCSV fixture
 
-The [P0006 rc2 prefix](../data/fixtures/schema-1.0.0-rc2/README.md) matches
+The [P0006 rc3 prefix](../data/fixtures/schema-1.0.0-rc3/README.md) matches
 the three BDH acquisitions used in this example.
 
 ```python
@@ -51,7 +51,7 @@ from mermaid import geocsv
 root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc2/P0006.geocsv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
 records = tables[0]
 print(records.loc[[98, 169, 239], ["derived_time", "sample_count"]])
 ```
@@ -108,7 +108,7 @@ match. The [July 6 REQ discrepancy](../docs/open-questions.md#p0006-july-6-req-r
 is excluded because its returned start does not match its original row and the
 containing-anchor candidates are ambiguous against this history.
 
-Association uses MiniSEED identity, timing, rate, and count plus the rc2
+Association uses MiniSEED identity, timing, rate, and count plus the rc3
 GeoCSV records. SAC references supply no matching hints or missing values.
 `create_sac_header=True` creates fresh SAC headers with the available GeoCSV station
 fields; the waveform samples remain uncalibrated counts.
@@ -131,7 +131,7 @@ station fields are `stla`/`stlo` in degrees north/east and
 `stdp = measured_pressure / 100` in approximate
 metres positive downward for the MERMAID receiver (station). Pressure is in
 mbar; 100 mbar corresponds to approximately 1 m of station depth under the
-MERMAID convention. The rc2 export leaves `stel` undefined. Earthquake-source metadata and `ev*` projections are
+MERMAID convention. The rc3 export leaves `stel` undefined. Earthquake-source metadata and `ev*` projections are
 outside package scope. All three DET examples have pressure. Missing REQ pressure would remain undefined (`SACTrace.stdp is None`,
 with the SAC undefined sentinel stored on disk); it must not be borrowed from
 another record.
@@ -153,7 +153,7 @@ must equal both the downloaded samples converted to float32 and the independent
 SAC samples. estimated_latitude/longitude must equal the GeoCSV values rounded to float32;
 the independent SAC comparison allows one float32 representable step (one ULP)
 because the calculations can round differently. Depth must agree exactly. The independent SAC stores zero elevation, while
-the rc2 export leaves elevation undefined. The exported SAC start must agree with the downloaded start within
+the rc3 export leaves elevation undefined. The exported SAC start must agree with the downloaded start within
 1 microsecond and retain the recorded offset from the reference SAC start
 within 1 microsecond. This is a storage allowance for these fixture comparisons,
 not a general SAC timing guarantee. Compare absolute start times,

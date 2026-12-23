@@ -125,31 +125,37 @@ class GeoCSVError(ValueError):
     """Error raised for invalid or unsupported GeoCSV content."""
 
 
-_SCHEMA_VERSION = "1.0.0-rc2"
+_SCHEMA_VERSION = "1.0.0-rc3"
 _COLUMNS = (
     "type", "measured_time", "derived_time", "network", "station", "location",
     "channel", "data_quality", "measured_latitude", "measured_longitude",
-    "estimated_latitude", "estimated_longitude", "measured_pressure",
+    "measured_hdop", "measured_vdop", "estimated_latitude", "estimated_longitude", "measured_pressure",
     "estimated_pressure", "sample_rate", "sample_count", "clock_offset",
-    "time_correction_applied",
+    "time_correction_applied", "source_filename",
 )
-_TYPES = ("string", "datetime", "datetime", "string", "string", "string", "string",
-              "string", "float", "float", "float", "float", "float", "float", "float",
-              "integer", "float", "float")
-_UNITS = ("unitless", "iso8601", "iso8601", "unitless", "unitless", "unitless",
-              "unitless", "unitless", "degrees_north", "degrees_east", "degrees_north",
-              "degrees_east", "mbar", "mbar", "hertz", "unitless", "seconds", "seconds")
+_TYPES = (
+    "string", "datetime", "datetime", "string", "string", "string", "string",
+    "string", "float", "float", "float", "float", "float", "float", "float",
+    "float", "float", "integer", "float", "float", "string",
+)
+_UNITS = (
+    "unitless", "iso8601", "iso8601", "unitless", "unitless", "unitless",
+    "unitless", "unitless", "degrees_north", "degrees_east", "unitless", "unitless",
+    "degrees_north", "degrees_east", "mbar", "mbar", "hertz", "unitless",
+    "seconds", "seconds", "unitless",
+)
 _CROSSING_FIELDS = ("derived_time", "estimated_latitude", "estimated_longitude", "estimated_pressure")
 _REQUIRED = {
-    "gps": ("measured_time", "measured_latitude", "measured_longitude"),
-    "pressure": ("measured_time", "measured_pressure"),
+    "gps": ("measured_time", "measured_latitude", "measured_longitude", "source_filename"),
+    "pressure": ("measured_time", "measured_pressure", "source_filename"),
     "downcrossing": _CROSSING_FIELDS,
     "upcrossing": _CROSSING_FIELDS,
     "waveform": ("derived_time", "location", "channel", "data_quality", "estimated_latitude",
-                 "estimated_longitude", "sample_rate", "sample_count", "time_correction_applied"),
+                 "estimated_longitude", "sample_rate", "sample_count", "time_correction_applied", "source_filename"),
 }
 _OPTIONAL = {
-    "gps": {"clock_offset"}, "pressure": {"estimated_latitude", "estimated_longitude"},
+    "gps": {"clock_offset", "measured_hdop", "measured_vdop"},
+    "pressure": {"estimated_latitude", "estimated_longitude"},
     "downcrossing": set(), "upcrossing": set(), "waveform": {"measured_pressure"},
 }
 _REQUIRED_HEADERS = {"dataset", "schema", "created", "delimiter", "lineterminator", "field_type", "field_unit"}
@@ -162,7 +168,7 @@ def read(
     | tuple[GeoCSVFetchResult, ...],
     *, datetime_timezone: str | tzinfo | None = None,
 ) -> list[pd.DataFrame]:
-    """Read MERMAID GeoCSV 1.0.0-rc2 into typed tables.
+    """Read MERMAID GeoCSV 1.0.0-rc3 into typed tables.
 
     Parameters
     ----------
@@ -344,6 +350,19 @@ def _validate_row(row, line_number):
     for name in row:
         if name not in applicable and not pd.isna(row[name]):
             raise GeoCSVError(f"line {line_number}: {name} is inapplicable to {kind}")
+    if kind in {"gps", "pressure", "waveform"}:
+        filename = row["source_filename"]
+        extensions = {"gps": (".MER", ".LOG"), "pressure": (".LOG",),
+                      "waveform": (".MER",)}[kind]
+        if (not filename.endswith(extensions) or "/" in filename or "\\" in filename
+                or not filename.rsplit(".", 1)[0]):
+            raise GeoCSVError(f"line {line_number}: invalid source_filename for {kind}")
+        if kind == "gps":
+            mer_fix = filename.endswith(".MER")
+            fields = ("measured_hdop", "measured_vdop") if mer_fix else ("clock_offset",)
+            for name in fields:
+                if not pd.isna(row[name]):
+                    raise GeoCSVError(f"line {line_number}: {name} is inapplicable to {filename}")
     if kind == "pressure" and pd.isna(row["estimated_latitude"]) != pd.isna(row["estimated_longitude"]):
         raise GeoCSVError(f"line {line_number}: pressure estimated coordinates must occur together")
     if kind == "waveform":

@@ -19,10 +19,14 @@ against GeoCSV; it never repairs a mismatch by rewriting either source.
 Paired SAC files are independent comparison references, never association
 inputs or sources of missing metadata.
 
-Eligible rc2 source rows have `type == "waveform"`. These describe original
+Eligible rc3 source rows have `type == "waveform"`. These describe original
 contiguous detected and requested acquisitions. Matching uses `derived_time`,
 `sample_count`, `sample_rate`, and the four lowercase SNCL columns. The raw
-attachment preserves all original rc2 column names.
+attachment preserves all original rc3 column names and raw values, including
+`source_filename`. GPS-only `measured_hdop`, `measured_vdop` and `clock_offset`
+remain missing on waveform attachments. A repeated request may originate in a
+different MER file from the deduplicated source row; source filenames are retained
+as provenance and are independent of matching identity.
 
 In the MERMAID construction, each original contiguous segment has one
 event row. Multiple traces may independently match that row, including
@@ -271,7 +275,7 @@ as UTC with six fractional digits, rounding exact microsecond ties to even.
 Historical pre-migration output retained milliseconds. Association must not apply
 `TimeCorrectionApplied` again. The unchanged default start tolerance retains its
 historical fixture basis; the new spelling does not justify tightening it. The
-[fixture evidence](../data/fixtures/schema-1.0.0-rc2/README.md)
+[fixture evidence](../data/fixtures/schema-1.0.0-rc3/README.md)
 records the bounded sample behind that choice; it is not a clock-accuracy
 specification. The MERMAID timing convention gives stored digits finer than
 0.01 s no physical accuracy claim. Preserve those digits anyway.

@@ -42,14 +42,14 @@
         "source_path": "/Users/jdsimon/mermaid/waveforms/mseed/20180713T094803.06_5B4C1D4F.MER.DET.WLT5.mseed",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0004_20180712-12h26m18s/20180713T094803.06_5B4C1D4F.MER.DET.WLT5.mseed",
         "size_bytes": 20480,
-        "sha256": "2969994b1b1a8aff994b25f77018a5a104634b83fa40aaa03e3b5b51f05de9c1"
+        "sha256": "bdca0285996779fac09c649181e8bbca1268dc523cbbcda6c32d7d4447c875bd"
       },
       "sac": {
         "path": "20180713T094803.06_5B4C1D4F.MER.DET.WLT5.sac",
         "source_path": "/Users/jdsimon/mermaid/waveforms/sac/20180713T094803.06_5B4C1D4F.MER.DET.WLT5.sac",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0004_20180712-12h26m18s/20180713T094803.06_5B4C1D4F.MER.DET.WLT5.sac",
         "size_bytes": 19704,
-        "sha256": "545a55a5ba608ea35d4ee32186bec669034b206295ae6701e6182535821a57d4"
+        "sha256": "cc5d62ba42f9ef88e4822aec21e7d00f76d2b4d50ef1e82364a017295a5ffc54"
       },
       "waveform": {
         "id": "MH.P0006.00.BDH",
@@ -69,14 +69,14 @@
         "source_path": "/Users/jdsimon/mermaid/waveforms/mseed/20180713T094831.06_5B6DEF16.MER.REQ.WLT5.mseed",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0004_20180712-12h26m18s/20180713T094831.06_5B6DEF16.MER.REQ.WLT5.mseed",
         "size_bytes": 40960,
-        "sha256": "67aa6498381691fd603ccc6b21315dff2be98fbf7139ac2b347715aaf08def01"
+        "sha256": "2332664e2b6d1e6fb674d689505a7290e6273a0b4f2dcbb8da4acc9fdb1d0c47"
       },
       "sac": {
         "path": "20180713T094831.06_5B6DEF16.MER.REQ.WLT5.sac",
         "source_path": "/Users/jdsimon/mermaid/waveforms/sac/20180713T094831.06_5B6DEF16.MER.REQ.WLT5.sac",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-06/0004_20180712-12h26m18s/20180713T094831.06_5B6DEF16.MER.REQ.WLT5.sac",
         "size_bytes": 39032,
-        "sha256": "a1d2c873baa35ccd4910d52f0996c415ff52934277965c322d5af4063abae959"
+        "sha256": "44a3adfb64d9bfebfd31d75f6e9fa5791409987e125575471bb9bac51226b00e"
       },
       "waveform": {
         "id": "MH.P0006.00.BDH",
@@ -92,7 +92,7 @@
   ],
   "verification": {
     "obspy_version": "1.5.1",
-    "package_version": "0.23.0",
+    "package_version": "0.31.0",
     "obspy_source_commit": "50033e1daf95233cd4f30e95a49c37fd50be2ccd",
     "strict_association": "reject: no matching original start/count",
     "coverage_ranges": [
@@ -135,9 +135,10 @@
       }
     ],
     "interpretation": "Observed sample equality only; no general archive overlap precedence or reconstruction claim",
-    "verified_date": "2026-11-16",
+    "verified_date": "2026-12-22",
     "anchor_association": "accept with allow_first_segment=True and default tolerances",
     "coverage_grid_policy": "unique nearest-sample placement within half the waveform interval; midpoint ties rejected",
     "sac_coordinate_comparison": "exact float32 projection of current GeoCSV; at most one float32 ULP from the independent SAC reference"
-  }
+  },
+  "processed_revision": "d5069f4206c0b7e51695bb8131008773146f4701"
 }

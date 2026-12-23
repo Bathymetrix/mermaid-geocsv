@@ -21,7 +21,7 @@ EXAMPLES = json.loads((FIXTURES / "manifest.json").read_text())["examples"]
 
 @pytest.fixture(scope="module")
 def subsets():
-    return geocsv.read(ROOT / "data/fixtures/schema-1.0.0-rc2/P0006.geocsv")
+    return geocsv.read(ROOT / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
 
 
 def event(subsets):

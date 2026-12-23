@@ -116,14 +116,14 @@
     {
       "mseed": {
         "path": "20220115T043358.0045_6238169F.MER.REQ.WLT5.mseed",
-        "sha256": "c4752e9c2ad1d720ba863522881fd520621886ff53570b175e2c3c97739242fa",
+        "sha256": "d0da49d70ca7c1c916339004fca11249d392bd450b3a3670e8d0d18625bb4ef2",
         "size_bytes": 45056,
         "source_path": "/Users/jdsimon/mermaid/waveforms/mseed/20220115T043358.0045_6238169F.MER.REQ.WLT5.mseed",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-0045/0210_20220112-22h43m00s/20220115T043358.0045_6238169F.MER.REQ.WLT5.mseed"
       },
       "sac": {
         "path": "20220115T043358.0045_6238169F.MER.REQ.WLT5.sac",
-        "sha256": "d62b91d0c03471760240281fcf27ba9ffd88bc1fb0d30bdbf10a5ee8dbf4b372",
+        "sha256": "af887955858b6395698f87c7cce18ccca1a6a4d54f8d194b03f310941f6c6915",
         "size_bytes": 39416,
         "source_path": "/Users/jdsimon/mermaid/waveforms/sac/20220115T043358.0045_6238169F.MER.REQ.WLT5.sac",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-0045/0210_20220112-22h43m00s/20220115T043358.0045_6238169F.MER.REQ.WLT5.sac"
@@ -132,14 +132,14 @@
     {
       "mseed": {
         "path": "20220115T044202.0045_62A7D1AC.MER.REQ.WLT5.mseed",
-        "sha256": "d1036cca99d37d234b4ac7129deb473ca84bb71990140491dad8d21dcafd35fb",
+        "sha256": "41237a2d64251b3e764181a0ad81063c04691b4f214f75706e27c3c226a4b0f5",
         "size_bytes": 159744,
         "source_path": "/Users/jdsimon/mermaid/waveforms/mseed/20220115T044202.0045_62A7D1AC.MER.REQ.WLT5.mseed",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-0045/0210_20220112-22h43m00s/20220115T044202.0045_62A7D1AC.MER.REQ.WLT5.mseed"
       },
       "sac": {
         "path": "20220115T044202.0045_62A7D1AC.MER.REQ.WLT5.sac",
-        "sha256": "e847f6f9f61d7667b0337cfada8b33da917146ffa0e7629fd1b3c3a50698903c",
+        "sha256": "907297274e834fd0a924a9b6620ce3c590e3ae91c813df64e0b010b8d278c5ef",
         "size_bytes": 144632,
         "source_path": "/Users/jdsimon/mermaid/waveforms/sac/20220115T044202.0045_62A7D1AC.MER.REQ.WLT5.sac",
         "resolved_source_path": "/Users/jdsimon/mermaid/processed/452.020-P-0045/0210_20220112-22h43m00s/20220115T044202.0045_62A7D1AC.MER.REQ.WLT5.sac"
@@ -154,11 +154,17 @@
     "endtime_ns": 1642223522214054660,
     "sample_count": 45683,
     "sample_rate": 20.006973266601562,
-    "association": "first_segment",
+    "association": "anchor_segment",
     "source_record_indices": [
       101433,
       101434
     ],
-    "time_tolerance_seconds": 0.025
-  }
+    "subset_record_indices": [
+      4,
+      5
+    ],
+    "time_tolerance_seconds": 0.001
+  },
+  "processed_revision": "d5069f4206c0b7e51695bb8131008773146f4701",
+  "originals_refreshed": "2026-12-22"
 }

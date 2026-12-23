@@ -1,7 +1,7 @@
 # MERMAID GeoCSV reader
 
 `geocsv.read(source, *, datetime_timezone=None)` parses only the controlled
-[MERMAID GeoCSV 1.0.0-rc2 schema](format-spec.md). That document defines the exact
+[MERMAID GeoCSV 1.0.0-rc3 schema](format-spec.md). That document defines the exact
 header, field types and units, row matrix, finite numeric domains, CSV grammar,
 six-digit UTC timestamps and acceptance/rejection cases.
 
@@ -28,7 +28,7 @@ Gregorian years without losing any of the six source fractional digits.
 ```python
 from mermaid import geocsv
 
-records, = geocsv.read("data/fixtures/schema-1.0.0-rc2/P0006.geocsv")
+records, = geocsv.read("data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
 waveforms = records.loc[records["type"].eq("waveform")]
 print(waveforms[["derived_time", "sample_count", "measured_pressure"]].head())
 ```

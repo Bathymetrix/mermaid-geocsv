@@ -2,7 +2,7 @@
 
 `geocsv.associate` attaches the matching GeoCSV waveform-acquisition record
 and MERMAID receiver (station) coordinates to an ObsPy Trace or Stream.
-The rc2 row type `waveform` identifies an original contiguous waveform segment. These examples use included MiniSEED and GeoCSV fixtures and run offline.
+The rc3 row type `waveform` identifies an original contiguous waveform segment. These examples use included MiniSEED and GeoCSV fixtures and run offline.
 
 Companions: [Markdown](03_associate.md) · [Notebook](03_associate.ipynb).
 
@@ -31,7 +31,7 @@ if root.name in {"docs", "tutorials"}:
 
 example_dir = root / "data/fixtures/P0006/waveforms"
 waveform_path = example_dir / "20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed"
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc2/P0006.geocsv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
 trace = read_waveforms(str(waveform_path))[0]
 geocsv.associate(trace, tables)
 ```
@@ -53,7 +53,7 @@ association requires fresh `stats.geocsv` and `stats.coordinates` destinations.
 
 These small GeoCSV subsets are demonstration fixtures. Use complete histories
 for research; omitted records could affect uniqueness. See the
-[rc2 subset provenance](../data/fixtures/schema-1.0.0-rc2/README.md)
+[rc3 subset provenance](../data/fixtures/schema-1.0.0-rc3/README.md)
 and [original waveform provenance](../data/fixtures/P0006/waveforms/README.md).
 
 ## 2. Associate a Stream
@@ -101,7 +101,7 @@ the sample placement and source provenance.
 combined_dir = root / "tests/fixtures/association/P0045_20220115"
 combined = read_waveforms(str(combined_dir / "*.mseed"))
 combined.merge(method=1, interpolation_samples=0, misalignment_threshold=0)
-combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc2/P0045.geocsv")
+combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0045.geocsv")
 geocsv.associate(combined, combined_tables, allow_first_segment=True)
 print(combined[0].stats.geocsv.association.type)  # anchor_segment
 print(combined[0].stats.geocsv.association.coverage_segments)

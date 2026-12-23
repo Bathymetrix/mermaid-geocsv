@@ -23,7 +23,7 @@ The public testing collection is `https://bathymetrix.com/geocsv/testing/`.  For
 a human-readable link that follows new publications, use
 `https://bathymetrix.com/geocsv/testing/latest/` (or slashless `latest`
 alias). It temporarily redirects to the release directory selected by the
-testing latest pointer without caching.  Only the MERMAID rc2 schema is used by
+testing latest pointer without caching.  Only the MERMAID rc3 schema is used by
 this workflow. A fresh testing snapshot requires a complete rebuilt source and
 candidate-bound validation.
 

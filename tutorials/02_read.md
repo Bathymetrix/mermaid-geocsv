@@ -1,8 +1,8 @@
 # Read GeoCSV into pandas tables
 
 `geocsv.read` returns one typed pandas DataFrame per MERMAID GeoCSV file.
-This example uses a [P0006 rc2 subset](../data/fixtures/schema-1.0.0-rc2/README.md)
-generated with automaid v4.11.2.
+This example uses a [P0006 rc3 subset](../data/fixtures/schema-1.0.0-rc3/README.md)
+generated with automaid v4.12.0.
 
 Companions: [Markdown](02_read.md) · [Notebook](02_read.ipynb).
 
@@ -31,7 +31,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-path = root / "data/fixtures/schema-1.0.0-rc2/P0006.geocsv"
+path = root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv"
 tables = geocsv.read(path)
 records = tables[0]  # A list is returned even for a single dataset.
 records.head()
@@ -46,11 +46,14 @@ print(records.dtypes)
 
 ## 2. Select records with pandas
 
-Select GPS measurements and display their positions:
+Select GPS measurements. MER fixes retain available clock offsets, and LOG
+fixes retain available HDOP and VDOP. The source filename identifies the MER
+or LOG file from which each fix was read.
 
 ```python
 gps = records.loc[records["type"].eq("gps")]
-gps[["measured_time", "measured_latitude", "measured_longitude"]].head()
+gps[["measured_time", "measured_latitude", "measured_longitude",
+     "measured_hdop", "measured_vdop", "clock_offset", "source_filename"]].head()
 ```
 
 The index, `source_index`, identifies each row's original position

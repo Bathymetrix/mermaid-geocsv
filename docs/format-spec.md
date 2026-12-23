@@ -1,29 +1,33 @@
 # MERMAID GeoCSV schema
 
-## 1.0.0-rc2 payload
+## 1.0.0-rc3 payload
 
-Automaid v4.11.2 writes the rc2 layout below. The reader selects this layout
-from the exact `# schema: MERMAID GeoCSV v1.0.0-rc2` declaration.
+Automaid v4.12.0 writes the rc3 layout below. The reader selects this layout
+from the exact `# schema: MERMAID GeoCSV v1.0.0-rc3` declaration.
 
 The payload uses the GeoCSV 2.0 container, six fractional UTC digits,
 literal source strings, and producer provenance. Each file contains one
 table with one `network` and `station`. The field declarations and header below
 specify the exact column order, units and types. Optional field description
-declarations each take 18 entries in that order.
+declarations each take 21 entries in that order.
 
 ```text
-# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds
-# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,integer,float,float
-type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied
+# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds,unitless
+# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,integer,float,float,string
+type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
 ```
 
-Every row requires `type`, `network`, and `station`. This table lists the
+Every row requires `type`, `network`, and `station`. GPS, pressure and waveform rows
+also require `source_filename`, the original basename including its extension.
+GPS permits `.MER` or `.LOG`, pressure requires `.LOG`, and waveform requires
+`.MER`. Directory components are invalid.
+Derived crossings leave it empty. This table lists the
 additional applicable fields. Empty cells represent missing or inapplicable
 values. Width includes trailing empty cells.
 
 | `type` | Required | Optional |
 | --- | --- | --- |
-| `gps` | `measured_time`, measured latitude and longitude | `clock_offset` |
+| `gps` | `measured_time`, measured latitude and longitude | `clock_offset` (MER), `measured_hdop` and `measured_vdop` (LOG), when available |
 | `pressure` | `measured_time`, `measured_pressure` | Estimated latitude and longitude as a pair |
 | `downcrossing`, `upcrossing` | `derived_time`, estimated latitude and longitude, `estimated_pressure` | |
 | `waveform` | `derived_time`, estimated latitude and longitude, `location`, `channel`, `data_quality`, `sample_rate`, `sample_count`, `time_correction_applied`, and `measured_pressure` for DET | `measured_pressure` for REQ |
@@ -45,17 +49,21 @@ time and can differ from the pressure-interpolated threshold-crossing time.
 A waveform's derived time
 is its corrected first-sample time. Its original time can be recovered by
 subtracting `time_correction_applied` at the precision of the stored values.
-A `gps` row's `clock_offset` is instrument time minus GPS time at that fix.
+A MER GPS row's `clock_offset` is acquisition-board time minus GPS time at that fix.
+Offsets around −1.6 billion seconds indicate acquisition-board resets to Unix
+time zero (1970). LOG GPS fixes retain unitless `measured_hdop` and
+`measured_vdop` when available.
 The [producer rules](../../automaid/docs/geocsv.md) describe modeled pressure
 positions and retained crossing anchor epochs.
 
 The reader keeps both time columns, including their missing values and
 source-index provenance. Association matches only waveform rows using their
-derived time, SNCL, rate and count. It attaches original rc2 field names,
-uses estimated coordinates, and projects approximate depth from measured
-waveform pressure when supplied. SAC elevation is undefined.
+derived time, SNCL, rate and count. The raw attachment retains all rc3 fields,
+including `source_filename` and missing GPS-only fields. Association uses
+estimated coordinates and projects approximate depth from measured waveform
+pressure when supplied. SAC elevation is undefined.
 
-See the [producer rc2 fixtures](../data/fixtures/schema-1.0.0-rc2/README.md)
+See the [producer rc3 fixtures](../data/fixtures/schema-1.0.0-rc3/README.md)
 for examples and source-record mappings.
 
 ## File and header
@@ -88,21 +96,21 @@ requires each row's populated time to lie within the measured GPS span.
 
 ```csv
 # dataset: GeoCSV 2.0
-# schema: MERMAID GeoCSV v1.0.0-rc2
+# schema: MERMAID GeoCSV v1.0.0-rc3
 # created: 2026-10-29T00:00:00.123456Z
 # description: Synthetic schema example; not an observed instrument history
 # producer: Synthetic test data
 # lineterminator: \n
 # delimiter: ,
-# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds
-# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,integer,float,float
-type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied
-gps,2026-01-01T12:00:00.000000Z,,MH,PTEST,,,,-20.123456,-150.654321,,,,,,,2.000000,
-pressure,2026-01-01T12:00:01.000000Z,,MH,PTEST,,,,,,,,1013,,,,,
-downcrossing,,2026-01-01T12:10:00.000000Z,MH,PTEST,,,,,,-20.123500,-150.654400,,5000,,,,
-waveform,,2026-01-01T12:20:00.250000Z,MH,PTEST,  ,BDH,Q,,,-20.123600,-150.654500,123400,,20.000000,2000,,-0.750000
-upcrossing,,2026-01-01T13:00:00.000000Z,MH,PTEST,,,,,,-20.124000,-150.655000,,5000,,,,
-gps,2026-01-01T13:10:00.000000Z,,MH,PTEST,,,,-20.124100,-150.655100,,,,,,,,
-gps,2026-01-01T14:00:00.000000Z,,MH,PTEST,,,,-20.124200,-150.655200,,,,,,,-1.000000,
-waveform,,2026-01-01T14:20:01.500000Z,MH,PTEST,01,BDH,D,,,-20.124300,-150.655300,,,20.000000,2400,,1.500000
+# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds,unitless
+# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,integer,float,float,string
+type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
+gps,2026-01-01T12:00:00.000000Z,,MH,PTEST,,,,-20.123456,-150.654321,,,,,,,,,2.000000,,synthetic_0.MER
+pressure,2026-01-01T12:00:01.000000Z,,MH,PTEST,,,,,,,,,,1013,,,,,,synthetic_1.LOG
+downcrossing,,2026-01-01T12:10:00.000000Z,MH,PTEST,,,,,,,,-20.123500,-150.654400,,5000,,,,,
+waveform,,2026-01-01T12:20:00.250000Z,MH,PTEST,  ,BDH,Q,,,,,-20.123600,-150.654500,123400,,20.000000,2000,,-0.750000,synthetic_3.MER
+upcrossing,,2026-01-01T13:00:00.000000Z,MH,PTEST,,,,,,,,-20.124000,-150.655000,,5000,,,,,
+gps,2026-01-01T13:10:00.000000Z,,MH,PTEST,,,,-20.124100,-150.655100,0.6,0.92,,,,,,,,,synthetic_5.LOG
+gps,2026-01-01T14:00:00.000000Z,,MH,PTEST,,,,-20.124200,-150.655200,,,,,,,,,-1.000000,,synthetic_6.MER
+waveform,,2026-01-01T14:20:01.500000Z,MH,PTEST,01,BDH,D,,,,,-20.124300,-150.655300,,,20.000000,2400,,1.500000,synthetic_7.MER
 ```

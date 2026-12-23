@@ -1,9 +1,9 @@
 # P0006 EarthScope tutorial fixtures
 
-Three original DET MiniSEED/SAC pairs were copied verbatim on 2026-10-27
-from the authorized read-only `$MERMAID/waveforms/mseed/` and
-`$MERMAID/waveforms/sac/` references. Their symlinks resolve into the protected
-`$MERMAID/processed/452.020-P-06/` tree. No source files or symlinks were modified.
+Three original DET MiniSEED/SAC pairs were refreshed verbatim from
+`$MERMAID/processed/452.020-P-06/` at commit
+`d5069f4206c0b7e51695bb8131008773146f4701`. The unmodified EarthScope
+responses were collected on 2026-10-27.
 
 | Complete GeoCSV record index | Original basename | Samples |
 | ---: | --- | ---: |
@@ -28,7 +28,7 @@ carry quality M and originals carry Q. Their identity, rate, count, and samples
 agree exactly. Download-minus-original start differences are −6 µs, 0 µs, and
 −1 µs for records 98, 169, and 239 respectively. The manifest records them in
 integer nanoseconds, and the tutorial checks them explicitly without changing
-any timing. Their cause is not established. Current tests associate all three as `single_segment` using the [rc2 P0006 prefix](../../schema-1.0.0-rc2/P0006.geocsv), which retains their source indices.
+any timing. Their cause is not established. Current tests associate all three as `single_segment` using the [rc3 P0006 prefix](../../schema-1.0.0-rc3/P0006.geocsv), which retains their source indices.
 
 SAC files are independent output comparison references, never association
 inputs. Their samples agree with the downloaded counts at SAC float32
