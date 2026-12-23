@@ -144,19 +144,24 @@ _UNITS = (
     "degrees_north", "degrees_east", "mbar", "mbar", "hertz", "unitless",
     "seconds", "seconds", "unitless",
 )
-_CROSSING_FIELDS = ("derived_time", "estimated_latitude", "estimated_longitude", "estimated_pressure")
+_CROSSING_FIELDS = {"derived_time", "estimated_latitude", "estimated_longitude", "estimated_pressure"}
 _REQUIRED = {
-    "gps": ("measured_time", "measured_latitude", "measured_longitude", "source_filename"),
-    "pressure": ("measured_time", "measured_pressure", "source_filename"),
+    "gps": {"measured_time", "measured_latitude", "measured_longitude", "source_filename"},
+    "pressure": {"measured_time", "measured_pressure", "source_filename"},
     "downcrossing": _CROSSING_FIELDS,
     "upcrossing": _CROSSING_FIELDS,
-    "waveform": ("derived_time", "location", "channel", "data_quality", "estimated_latitude",
-                 "estimated_longitude", "sample_rate", "sample_count", "time_correction_applied", "source_filename"),
+    "waveform": {
+        "derived_time", "location", "channel", "data_quality", "estimated_latitude",
+        "estimated_longitude", "sample_rate", "sample_count", "time_correction_applied",
+        "source_filename",
+    },
 }
 _OPTIONAL = {
     "gps": {"clock_offset", "measured_hdop", "measured_vdop"},
     "pressure": {"estimated_latitude", "estimated_longitude"},
-    "downcrossing": set(), "upcrossing": set(), "waveform": {"measured_pressure"},
+    "downcrossing": set(),
+    "upcrossing": set(),
+    "waveform": {"measured_pressure"},
 }
 _REQUIRED_HEADERS = {"dataset", "schema", "created", "delimiter", "lineterminator", "field_type", "field_unit"}
 _FIELD_HEADERS = {"field_type", "field_unit", "field_long_name", "field_standard_name"}
@@ -369,7 +374,7 @@ def _validate_row(row, line_number):
         if row["data_quality"] not in {"Q", "D"}:
             raise GeoCSVError(f"line {line_number}: waveform data_quality must be Q or D")
         if row["data_quality"] == "Q":
-            require(("measured_pressure",))
+            require({"measured_pressure"})
         if row["sample_rate"] <= 0 or row["sample_count"] <= 0:
             raise GeoCSVError(f"line {line_number}: waveform sample_rate and sample_count must be positive")
         if not pd.isna(row["measured_pressure"]) and row["measured_pressure"] < 0:
