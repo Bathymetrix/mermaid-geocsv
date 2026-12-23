@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from mermaid import geocsv
 
-FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc3/example.geocsv'
+FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc3/example.csv'
 
 
 def payload(rows=None, headers=None):
@@ -28,7 +28,7 @@ def payload(rows=None, headers=None):
 
 
 def test_complete_example_types_order_and_provenance(tmp_path):
-    source = tmp_path / 'source.geocsv'
+    source = tmp_path / 'source.csv'
     source.write_bytes(payload())
     frame, = geocsv.read(source)
     assert frame.shape == (8, 21)

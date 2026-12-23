@@ -30,7 +30,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-records = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")[0]
+records = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")[0]
 ```
 
 ## 2. Plot pressure measurements

@@ -12,6 +12,6 @@ P0045 retains nearby candidates and pressure observations around the overlapping
 segments used in the combined-window example. Subset association establishes
 uniqueness within the subset.
 
-`P0006-clock-reset.geocsv` retains nearby pressure and MER/LOG GPS fixes
+`P0006-clock-reset.csv` retains nearby pressure and MER/LOG GPS fixes
 around the 2019-05-07 acquisition-board reset. Its source range and hashes
 are recorded in `measurement_example` in the manifest.

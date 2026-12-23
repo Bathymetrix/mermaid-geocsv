@@ -28,7 +28,7 @@ carry quality M and originals carry Q. Their identity, rate, count, and samples
 agree exactly. Download-minus-original start differences are −6 µs, 0 µs, and
 −1 µs for records 98, 169, and 239 respectively. The manifest records them in
 integer nanoseconds, and the tutorial checks them explicitly without changing
-any timing. Their cause is not established. Current tests associate all three as `single_segment` using the [rc3 P0006 prefix](../../schema-1.0.0-rc3/P0006.geocsv), which retains their source indices.
+any timing. Their cause is not established. Current tests associate all three as `single_segment` using the [rc3 P0006 prefix](../../schema-1.0.0-rc3/P0006.csv), which retains their source indices.
 
 SAC files are independent output comparison references, never association
 inputs. Their samples agree with the downloaded counts at SAC float32

@@ -25,7 +25,7 @@ segments span only about 31 minutes 53 seconds. Earlier RAW data has location
 `10` and a different sample rate. Do not bridge gaps, relabel locations, or
 resample simply to obtain a longer example.
 
-The [rc3 P0045 subset](../../../../data/fixtures/schema-1.0.0-rc3/P0045.geocsv)
+The [rc3 P0045 subset](../../../../data/fixtures/schema-1.0.0-rc3/P0045.csv)
 contains these two source acquisitions at subset indices 4 and 5.
 The [subset manifest](../../../../data/fixtures/schema-1.0.0-rc3/manifest.json)
 records the source export indices.

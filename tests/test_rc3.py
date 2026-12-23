@@ -40,7 +40,7 @@ def test_rc3_fixture_provenance_and_typed_source_columns():
         assert "00" in set(waveforms.location)
         assert waveforms.measured_time.isna().all()
         assert waveforms.time_correction_applied.notna().all()
-    frame, = geocsv.read(FIXTURES / "P0006.geocsv")
+    frame, = geocsv.read(FIXTURES / "P0006.csv")
     assert set(frame["type"]) == {"gps", "pressure", "downcrossing", "upcrossing", "waveform"}
     assert frame.loc[frame["type"].eq("pressure"), "estimated_latitude"].notna().any()
     log_fixes = frame.loc[frame["type"].eq("gps") & frame.source_filename.str.endswith(".LOG")]
@@ -86,7 +86,7 @@ def test_acquisition_board_reset_preserves_reported_offset():
     ("pressure", {"source_filename": "dir/example.LOG"}, "invalid source_filename"),
 ])
 def test_rc3_rejects_invalid_fields(kind, changes, message):
-    lines = (FIXTURES / "P0006.geocsv").read_text().splitlines(keepends=True)
+    lines = (FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)
     header = next(i for i, line in enumerate(lines) if not line.startswith("#"))
     fields = next(csv.reader([lines[header]]))
     source = next(row for row in csv.DictReader(lines[header:]) if row["type"] == kind)
@@ -103,7 +103,7 @@ def test_rc3_associates_literal_location_codes(source_code, trace_code):
     obspy = pytest.importorskip("obspy")
     import numpy as np
 
-    lines = (FIXTURES / "P0006.geocsv").read_text().splitlines(keepends=True)
+    lines = (FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)
     header = next(i for i, line in enumerate(lines) if not line.startswith("#"))
     fields = next(csv.reader([lines[header]]))
     match = next(row for row in csv.DictReader(lines[header:]) if row["type"] == "waveform")

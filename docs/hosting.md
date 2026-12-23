@@ -36,8 +36,9 @@ to changed inputs. Original source products and mirrors remain read-only.
 ## Browser bundles
 
 `MERMAID.geocsv.tar.gz` contains exactly the snapshot's manifested instrument
-files. It is outside `manifest.files` and scientific reports; member integrity
-uses the existing manifest hashes. Fetch selects and verifies individual entries.
+files, named `<instrument_id>.csv`. The bundle is outside `manifest.files` and
+scientific reports; member integrity uses the existing manifest hashes. Fetch
+selects and verifies individual entries.
 The read-only Worker provides clickable directory trees and release pages,
 with bundle links only when objects exist. Publication verifies exact public
 bundle bytes and member hashes before activating testing latest. Further
@@ -60,7 +61,7 @@ and hosted mapping/diff evidence. See the publisher
 Automaid collects GPS and pressure measurements from all
 cycles, including Init and IcCycle, while omitting their waveform and crossing
 rows. Normal producer output is bounded by its configured deployment window
-and retained GPS span; excluded rows remain in local `outside_filterDate_gps.geocsv`.
+and retained GPS span; excluded rows remain in local `outside_filterDate_gps.csv`.
 Publisher validation independently checks GPS bracketing and excludes Init/IcCycle
 waveform files. The consumer continues to
 parse supplied payloads faithfully and performs no IcCycle/Init inference or filtering.

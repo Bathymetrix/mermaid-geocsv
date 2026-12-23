@@ -62,8 +62,9 @@ for item in saved:
 ```
 
 Identical local files are verified and reused. Conflicting bytes raise rather
-than being overwritten. The snapshot directory replaces only the timestamp's
-two time-separator colons with hyphens: a release can use a component such as
+than being overwritten. Instrument files use `<instrument_id>.csv` and their
+downloaded filenames follow the manifest. The snapshot directory replaces
+only the timestamp's two time-separator colons with hyphens: a release can use a component such as
 `2026-11-16T18-00-00.000000Z`. Provenance retains the original colons and every
 fractional digit. Pass saved results directly to `read` to retain download
 provenance. `fetch(["P0006", "P0045"], ...)` selects instruments explicitly.

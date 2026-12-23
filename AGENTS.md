@@ -348,9 +348,11 @@ contracts. Preserve raw source content where necessary for provenance and
 traceability. Do not add a CLI until a concrete command-level workflow is
 identified.
 
-Before the 1.0.0 release, revise public interfaces when doing so makes the
-package cleaner, simpler, or more useful. Identify and document meaningful
-changes rather than preserving a weak design solely for compatibility.
+Before the first production GeoCSV data set is published, follow the shared
+MERMAID pre-production policy: revise public interfaces directly and remove
+superseded testing interfaces, compatibility code, and tests. Keep the active
+PPHC contract, documentation and examples synchronized. Preserve scientific
+provenance and frozen artifact bytes.
 
 ## Versioning and Release
 

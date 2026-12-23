@@ -31,7 +31,7 @@ if root.name in {"docs", "tutorials"}:
 
 example_dir = root / "data/fixtures/P0006/waveforms"
 waveform_path = example_dir / "20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed"
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
 trace = read_waveforms(str(waveform_path))[0]
 geocsv.associate(trace, tables)
 ```
@@ -101,7 +101,7 @@ the sample placement and source provenance.
 combined_dir = root / "tests/fixtures/association/P0045_20220115"
 combined = read_waveforms(str(combined_dir / "*.mseed"))
 combined.merge(method=1, interpolation_samples=0, misalignment_threshold=0)
-combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0045.geocsv")
+combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0045.csv")
 geocsv.associate(combined, combined_tables, allow_first_segment=True)
 print(combined[0].stats.geocsv.association.type)  # anchor_segment
 print(combined[0].stats.geocsv.association.coverage_segments)

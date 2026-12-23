@@ -9,7 +9,7 @@
     {
       "station": "P0006",
       "serial": "452.020-P-06",
-      "path": "P0006.geocsv",
+      "path": "P0006.csv",
       "size_bytes": 32891,
       "sha256": "519a7fafda3e938f00660f948c660e0283be2d5d5fbb4ec892b2ca0286936b42",
       "full_geocsv_sha256": "cc6a051f854898779b3770d407a536f60649fa40a85d3f202d0d69ea108f49f0",
@@ -23,7 +23,7 @@
     {
       "station": "P0045",
       "serial": "452.020-P-0045",
-      "path": "P0045.geocsv",
+      "path": "P0045.csv",
       "size_bytes": 2868,
       "sha256": "30504378715d88dffd9a342c973053a58e7270fc0cf9f1fe03940505ce3ff6d3",
       "full_geocsv_sha256": "6b9731e06c0561d536db39f944104fddbdb931669fd54d754f267a7ca8e36a16",
@@ -38,7 +38,7 @@
   "measurement_example": {
     "station": "P0006",
     "serial": "452.020-P-06",
-    "path": "P0006-clock-reset.geocsv",
+    "path": "P0006-clock-reset.csv",
     "size_bytes": 2440,
     "sha256": "b4b8cf4a6f04439435632cd9eae39b5348136b2905753120195fa5609ce483a1",
     "full_geocsv_sha256": "cc6a051f854898779b3770d407a536f60649fa40a85d3f202d0d69ea108f49f0",

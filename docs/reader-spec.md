@@ -25,10 +25,12 @@ integer fields. Each time column uses timezone-aware nanosecond storage when
 representable, otherwise microsecond storage to preserve valid four-digit
 Gregorian years without losing any of the six source fractional digits.
 
+MERMAID GeoCSV data files use the `.csv` extension.
+
 ```python
 from mermaid import geocsv
 
-records, = geocsv.read("data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
+records, = geocsv.read("data/fixtures/schema-1.0.0-rc3/P0006.csv")
 waveforms = records.loc[records["type"].eq("waveform")]
 print(waveforms[["derived_time", "sample_count", "measured_pressure"]].head())
 ```

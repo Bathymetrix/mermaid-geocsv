@@ -33,7 +33,7 @@ if root.name in {"docs", "tutorials"}:
 example_dir = root / "data/fixtures/P0006/waveforms"
 waveform_path = example_dir / "20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed"
 trace = read_waveforms(str(waveform_path))[0]
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
 geocsv.associate(trace, tables, create_sac_header=True)
 print(trace.stats.sac)
 ```

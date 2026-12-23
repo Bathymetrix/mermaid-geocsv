@@ -42,12 +42,14 @@ CI coverage, and notebook setup.
 
 ## Quick start
 
+GeoCSV instrument files and included fixtures use `.csv` filenames.
+
 ```python
 from mermaid import geocsv
 
 from pathlib import Path
 
-path = Path("data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
+path = Path("data/fixtures/schema-1.0.0-rc3/P0006.csv")
 records, = geocsv.read(path)
 print(records.head())
 ```

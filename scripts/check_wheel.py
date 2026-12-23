@@ -34,7 +34,7 @@ def main():
     import numpy as np
     from obspy import read
 
-    tables = geocsv.read(fixtures / "schema-1.0.0-rc3/P0006.geocsv")
+    tables = geocsv.read(fixtures / "schema-1.0.0-rc3/P0006.csv")
     frame, = tables
     assert frame.index.name == "source_index"
     assert str(frame["sample_count"].dtype) == "Int64"

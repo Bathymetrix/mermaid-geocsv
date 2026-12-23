@@ -71,7 +71,7 @@ def test_optional_obspy_imports(missing_module):
         else:
             raise AssertionError("Expected an import error")
     ''')
-    fixture = Path(__file__).parent / "fixtures" / "schema-1.0.0-rc3/typed.geocsv"
+    fixture = Path(__file__).parent / "fixtures" / "schema-1.0.0-rc3/typed.csv"
     result = subprocess.run(
         [sys.executable, "-c", script, missing_module, str(fixture.resolve())],
         capture_output=True, text=True,

@@ -33,8 +33,9 @@ def tutorial_collection(tmp_path):
     entries = []
     for entry in RC3_MANIFEST["files"]:
         content = (RC3_FIXTURES / entry["path"]).read_bytes()
-        (release / entry["path"]).write_bytes(content)
-        entries.append(dict(instrument_id=entry["station"], filename=entry["path"],
+        filename = f"{entry['station']}.csv"
+        (release / filename).write_bytes(content)
+        entries.append(dict(instrument_id=entry["station"], filename=filename,
                             size_bytes=len(content), sha256=hashlib.sha256(content).hexdigest(),
                             provenance={"notes": "Offline rc3 tutorial subset"}))
     (release / "manifest.json").write_text(json.dumps(dict(
@@ -117,7 +118,7 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         fixtures = ROOT / "data/fixtures/P0006/waveforms"
         manifest = json.loads((fixtures / "manifest.json").read_text())
         waveform_requests = []
-        source, = geocsv.read(RC3_FIXTURES / "P0006.geocsv")
+        source, = geocsv.read(RC3_FIXTURES / "P0006.csv")
 
         def replay_waveforms(**kwargs):
             example = manifest["examples"][len(waveform_requests)]
@@ -158,6 +159,9 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
     for number, example in enumerate(examples, start=1):
         exec(compile(example, f"{name}.md:block-{number}", "exec"),
              namespace)
+    if operation == "fetch":
+        assert all(item.path.name == f"{item.provenance.instrument_id}.csv"
+                   for item in namespace["saved"])
     if operation == "plotting":
         assert not namespace["pressure"].empty
         assert not namespace["gps"].empty

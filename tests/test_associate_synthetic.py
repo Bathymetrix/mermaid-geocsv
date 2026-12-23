@@ -11,7 +11,7 @@ obspy = pytest.importorskip('obspy')
 from mermaid.geocsv import associate
 from mermaid import geocsv
 
-FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc3/synthetic.geocsv'
+FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc3/synthetic.csv'
 TIMES = {'SYN01': '2025-01-01T00:00:00.123456000Z',
          'SYN02': '2025-01-01T00:00:01.120Z',
          'SYN03': '2025-01-01T00:00:02Z',
@@ -119,7 +119,7 @@ def test_sncl_mismatch_is_not_repaired_from_geocsv(records):
 @pytest.mark.parametrize('location', ['  ', '"  "'])
 @pytest.mark.parametrize('allow_first_segment', [False, True])
 def test_known_empty_location_associates_exactly(tmp_path, location, allow_first_segment):
-    source = tmp_path / 'empty_location.geocsv'
+    source = tmp_path / 'empty_location.csv'
     source.write_text(FIXTURE.read_text().replace(',00,BDH,', f',{location},BDH,'))
     records = geocsv.read(source)
     records[0] = records[0].loc[[0, 1, 7]].copy()
@@ -245,7 +245,7 @@ def test_missing_quality_remains_source_missingness(records):
 
 
 def test_known_empty_location_on_independently_read_miniseed(tmp_path):
-    source = tmp_path / 'empty_location.geocsv'
+    source = tmp_path / 'empty_location.csv'
     source.write_text(FIXTURE.read_text().replace(',00,BDH,', ',"  ",BDH,'))
     records = geocsv.read(source)
     original = trace()
@@ -398,7 +398,7 @@ def test_rate_tolerance_uses_inclusive_representable_endpoints(records, directio
 
 
 def indexed_records():
-    frame, = geocsv.read(FIXTURE.with_name('indexed.geocsv'))
+    frame, = geocsv.read(FIXTURE.with_name('indexed.csv'))
     frame.loc[0, 'derived_time'] += pd.Timedelta(nanoseconds=1)
     frame.loc[3, 'derived_time'] += pd.Timedelta(nanoseconds=999)
     frame.loc[5, 'station'] = 'SYN02'

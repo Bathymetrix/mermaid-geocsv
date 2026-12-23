@@ -74,6 +74,9 @@ excluded, and a payload cannot be named `manifest.json`. Source provenance
 paths are descriptive and are never opened by the downloader. Unknown fields
 remain available in the original manifest bytes.
 
+Publisher snapshots use `<instrument_id>.csv`. Fetch uses the literal manifest
+filename for the request, provenance and local download path.
+
 Every payload must match its declared size and SHA-256 before acceptance.
 Checksums establish integrity against the manifest, not publisher authenticity.
 Compression is outside this protocol.

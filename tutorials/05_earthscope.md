@@ -51,7 +51,7 @@ from mermaid import geocsv
 root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
 records = tables[0]
 print(records.loc[[98, 169, 239], ["derived_time", "sample_count"]])
 ```

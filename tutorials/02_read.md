@@ -31,7 +31,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-path = root / "data/fixtures/schema-1.0.0-rc3/P0006.geocsv"
+path = root / "data/fixtures/schema-1.0.0-rc3/P0006.csv"
 tables = geocsv.read(path)
 records = tables[0]  # A list is returned even for a single dataset.
 records.head()
