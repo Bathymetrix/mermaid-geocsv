@@ -1,9 +1,8 @@
 # Download P0006 waveforms and verify SAC export
 
-Fetch P0006 GeoCSV metadata, download three known detections from EarthScope
-with ObsPy, associate each waveform, and save and compare its SAC export with
-independent MiniSEED/SAC fixtures. Start with one detection, then repeat the
-workflow for two more.
+Read the included P0006 GeoCSV subset, download three detections from EarthScope
+with ObsPy, and compare each associated SAC export with independent
+MiniSEED and SAC references.
 
 Companions: [Markdown](05_earthscope.md) · [Notebook](05_earthscope.ipynb).
 
@@ -16,33 +15,15 @@ source .venv/bin/activate
 python -m pip install '.[obspy]'
 ```
 
-See [installation and notebook setup](../docs/installation.md) if needed. Run the
-Python examples in order from the repository root, `docs/`, or `tutorials/`.
-Internet access is required for hosted GeoCSV metadata and EarthScope waveforms.
-Tests replay saved metadata prefixes and waveform responses offline. Paired
-reference files are included in the repository; see their
-[provenance manifest](../data/fixtures/P0006/waveforms/manifest.json) and
-[fixture notes](../data/fixtures/P0006/waveforms/README.md).
-
-The examples use three isolated DET segments with complete pressure metadata:
-
-| Source record index | Source start UTC | Samples | Recorded download minus original start (µs) |
-| ---: | --- | ---: | ---: |
-| 98 | 2018-06-29T17:07:31.205624Z | 4,832 | −6 |
-| 169 | 2018-07-12T06:51:58.293418Z | 4,448 | 0 |
-| 239 | 2018-07-15T22:48:15.969095Z | 5,440 | −1 |
-
-These are zero-based data-record indices in the included P0006 rc3 prefix.
-The prefix preserves the indices of the complete producer export. The producer supplies six-digit source epochs;
-display width does not establish clock accuracy. All three associate as
-`single_segment`. The [association tutorial](03_associate.md#3-associate-a-clipped-window)
-demonstrates `anchor_segment` and a
-[combined window](03_associate.md#4-associate-a-combined-window).
+See [installation and notebook setup](../docs/installation.md). Run the Python
+examples from the repository root, `docs/`, or `tutorials/`. The live waveform
+requests require internet access. The GeoCSV subset and original references
+are local. Tutorial tests replay [saved EarthScope responses](../data/fixtures/P0006/waveforms/manifest.json).
 
 ## 1. Open the matching rc3 GeoCSV fixture
 
-The [P0006 rc3 prefix](../data/fixtures/schema-1.0.0-rc3/README.md) matches
-the three BDH acquisitions used in this example.
+The [P0006 subset](../data/fixtures/schema-1.0.0-rc3/README.md) retains the
+original export indices of the three detections and nearby candidate records.
 
 ```python
 from pathlib import Path
@@ -51,6 +32,7 @@ from mermaid import geocsv
 root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
+
 tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
 table = tables[0]
 print(table.loc[[98, 169, 239], ["derived_time", "sample_count"]])
@@ -58,20 +40,17 @@ print(table.loc[[98, 169, 239], ["derived_time", "sample_count"]])
 
 ## 2. Download and associate the first detection
 
-Use EarthScope's HTTPS service directly. The one-second margin around the
-source segment requests its complete first and last samples despite the
-GeoCSV timestamp/rate precision. It is a retrieval margin, not an association
-tolerance. `derived_time` is already corrected; do not apply `time_correction_applied`
-again. Leave quality selection unspecified.
+Request one second on either side of the source interval to capture its first
+and last samples despite the precision of the stored times and rate. This
+retrieval margin is independent of the association tolerance. Use the
+already-corrected `derived_time` and let EarthScope return any quality code.
 
-`filename` saves the raw service response before ObsPy's client parsing and
-trimming. Read those bytes separately. MiniSEED reading can assemble records
-into traces even without an explicit merge. For these requests, the returned
-trace has exactly the original segment's sample count and start within 1 ms.
-No clipping, filling, merging, or resampling is needed.
+The `filename` argument saves the raw response before client trimming. Read
+that file as MiniSEED and require one trace. The saved response for record 98
+has the original sample count and starts within the default 1 ms association
+tolerance. The assertion checks the selected record and match type.
 
 ```python
-from pathlib import Path
 from tempfile import mkdtemp
 
 from obspy import UTCDateTime, read as read_waveforms
@@ -82,42 +61,40 @@ output_dir = Path(mkdtemp(prefix="mermaid-earthscope-"))
 print(f"Downloads and SAC exports: {output_dir}")
 client = Client("https://service.earthscope.org", timeout=30)
 
-row = table.loc[98]
-start = UTCDateTime(row["derived_time"].isoformat())
-last_sample = start + (int(row["sample_count"]) - 1) / float(row["sample_rate"])
-raw_path = output_dir / "P0006_record_98.mseed"
-client.get_waveforms(
-    network=row["network"], station=row["station"],
-    location=row["location"], channel=row["channel"],
-    starttime=start - 1, endtime=last_sample + 1,
-    filename=str(raw_path),
-)
-trace, = read_waveforms(str(raw_path), format="MSEED")
-print(trace)
 
+def download_detection(record_index):
+    record = table.loc[record_index]
+    start = UTCDateTime(record["derived_time"].isoformat())
+    last_sample = start + (int(record["sample_count"]) - 1) / float(record["sample_rate"])
+    raw_path = output_dir / f"P0006_record_{record_index}.mseed"
+    client.get_waveforms(
+        network=record["network"], station=record["station"],
+        location=record["location"], channel=record["channel"],
+        starttime=start - 1, endtime=last_sample + 1,
+        filename=str(raw_path),
+    )
+    waveform, = read_waveforms(str(raw_path), format="MSEED")
+    return waveform
+
+
+trace = download_detection(98)
 geocsv.associate(trace, tables, create_sac_header=True)
 assert trace.stats.geocsv.source_index == 98
 assert trace.stats.geocsv.association.type == "single_segment"
-print(trace.stats.geocsv.association.type)
+associated_traces = {98: trace}
+print(trace)
 ```
 
-The single-trace unpacking and association checks intentionally fail if a
-future service response no longer represents this original segment. The
-source history includes nearby candidates; no rows are discarded to force a
-match. The [July 6 REQ discrepancy](../notes/open-questions.md#p0006-july-6-req-response-det-start-with-req-count)
-is excluded because its returned start does not match its original row and the
-containing-anchor candidates are ambiguous against this history.
-
-Association uses MiniSEED identity, timing, rate, and count plus the rc3
-GeoCSV records. SAC references supply no matching hints or missing values.
-`create_sac_header=True` creates fresh SAC headers with the available GeoCSV station
-fields; the waveform samples remain uncalibrated counts.
+The saved response has quality M, while the original MiniSEED and GeoCSV
+record have Q. Quality is independent of matching. The separate
+[July 6 REQ discrepancy](../notes/open-questions.md#p0006-july-6-req-response-det-start-with-req-count)
+shows why the requested time window alone cannot establish a segment match.
 
 ## 3. Save and reopen SAC
 
-Use ObsPy's writer with its default `keep_sac_header=True` to preserve the
-projected station fields. `SACTrace` exposes the stored sample interval without
-the default ObsPy Trace reader's interval rounding.
+ObsPy writes the station fields created by `associate`. `SACTrace` exposes the
+stored sample interval for the comparison. See the
+[SAC tutorial](04_write-sac.md) for the field mapping and writing options.
 
 ```python
 sac_path = output_dir / "P0006_record_98.sac"
@@ -126,46 +103,24 @@ written = SACTrace.read(str(sac_path))
 print(sac_path)
 ```
 
-SAC stores waveform samples and floating headers at float32 precision. The
-station fields are `stla`/`stlo` in degrees north/east and
-`stdp = measured_pressure / 100` in approximate
-metres positive downward for the MERMAID receiver (station). Pressure is in
-mbar; 100 mbar corresponds to approximately 1 m of station depth under the
-MERMAID convention. The rc3 export leaves `stel` undefined. Earthquake-source metadata and `ev*` projections are
-outside package scope. All three DET examples have pressure. Missing REQ pressure would remain undefined (`SACTrace.stdp is None`,
-with the SAC undefined sentinel stored on disk); it must not be borrowed from
-another record.
-
 ## 4. Compare against the original MiniSEED and SAC pair
 
-Read the reference files only after association and export. The function below
-checks identity, count, absolute first-sample time, interval, waveform samples,
-and the supported station fields. It is reused for the next two detections.
+Read the independent references after exporting. The comparison checks
+identity, sample count, absolute start time, interval, waveform samples, and
+station fields. The saved MiniSEED responses start −6, 0, and −1 µs from their
+originals, respectively. The integer-nanosecond assertions preserve these
+observed differences. SAC timing comparisons allow 1 µs for these fixtures.
 
-The recorded download-minus-original start offsets above are checked exactly
-in integer nanoseconds. Their cause is not established. They are observations
-for these fixtures, not timing corrections: the downloaded times and the
-GeoCSV values remain unchanged. The independent SAC references retain the
-original starts.
-
-MiniSEED samples must equal the independent original exactly. Exported samples
-must equal both the downloaded samples converted to float32 and the independent
-SAC samples. estimated_latitude/longitude must equal the GeoCSV values rounded to float32;
-the independent SAC comparison allows one float32 representable step (one ULP)
-because the calculations can round differently. Depth must agree exactly. The independent SAC stores zero elevation, while
-the rc3 export leaves elevation undefined. The exported SAC start must agree with the downloaded start within
-1 microsecond and retain the recorded offset from the reference SAC start
-within 1 microsecond. This is a storage allowance for these fixture comparisons,
-not a general SAC timing guarantee. Compare absolute start times,
-since equivalent SAC files may split time differently between their reference
-time and relative `b` header.
+Exported samples must equal the waveform samples converted to float32.
+The station fields `stla`, `stlo`, and `stdp` must match the GeoCSV projections
+at float32 precision. The independent SAC coordinates may differ by one
+float32 representable step. Depth must agree exactly. The original SAC has
+zero elevation while the GeoCSV export leaves `stel` undefined. See the
+[verification reference](../reference/sac-verification.md) for the storage limits.
 
 ```python
 import numpy as np
 
-root = Path.cwd()
-if root.name in {"docs", "tutorials"}:
-    root = root.parent
 fixtures = root / "data/fixtures/P0006/waveforms"
 
 
@@ -205,18 +160,10 @@ compare_with_fixtures(
 print("Record 98: fixture comparisons passed")
 ```
 
-These comparisons do not imply whole-header or byte equality. Instrument,
-orientation, calibration, and trigger fields in the original SAC file are
-outside the four GeoCSV mappings. EarthScope quality flags are independent
-evidence: the saved responses have M while original DET MiniSEED and GeoCSV
-have Q. Neither flag is used to select an association, and M does not establish
-original acquisition lineage.
+## 5. Repeat for two more detections
 
-## 5. Repeat for two more known P0006 detections
-
-Use a fresh MiniSEED trace for every association. This loop repeats the same
-download, association, export, and independent comparisons for July 12 and
-July 15. Association uses the complete downloaded P0006 history.
+Associate each new waveform with the same local table list. Keep the traces
+to retain their in-memory association reports.
 
 ```python
 additional_examples = [
@@ -224,20 +171,11 @@ additional_examples = [
     (239, "20180715T224815.06_5B4C1D4F.MER.DET.WLT5", -1000),
 ]
 for record_index, basename, start_offset_ns in additional_examples:
-    row = table.loc[record_index]
-    start = UTCDateTime(row["derived_time"].isoformat())
-    last_sample = start + (int(row["sample_count"]) - 1) / float(row["sample_rate"])
-    raw_path = output_dir / f"P0006_record_{record_index}.mseed"
-    client.get_waveforms(
-        network=row["network"], station=row["station"],
-        location=row["location"], channel=row["channel"],
-        starttime=start - 1, endtime=last_sample + 1,
-        filename=str(raw_path),
-    )
-    waveform, = read_waveforms(str(raw_path), format="MSEED")
+    waveform = download_detection(record_index)
     geocsv.associate(waveform, tables, create_sac_header=True)
     assert waveform.stats.geocsv.source_index == record_index
     assert waveform.stats.geocsv.association.type == "single_segment"
+    associated_traces[record_index] = waveform
     sac_path = output_dir / f"P0006_record_{record_index}.sac"
     waveform.write(str(sac_path), format="SAC")
     exported = SACTrace.read(str(sac_path))
@@ -245,18 +183,10 @@ for record_index, basename, start_offset_ns in additional_examples:
     print(f"Record {record_index}: fixture comparisons passed; {sac_path}")
 ```
 
-The new output directory retains all three raw downloads and SAC exports.
-Rerunning the tutorial creates another directory; rerunning a write cell
-overwrites that cell's output file. SAC does not preserve the complete GeoCSV
-attachment. Keep the associated traces and parsed table in memory for
-association provenance, and retain raw responses to document the download.
+The output directory holds the three raw responses and SAC exports. Rerunning
+the tutorial creates a new directory. Live EarthScope selections or timing
+can differ from the recorded responses, in which case the fixture assertions
+flag the difference.
 
-Live services can change availability, record selection, timing, or
-segmentation. A failed assertion needs investigation; do not replace the
-reference fixtures, adjust timing, or relax comparisons merely to obtain a
-pass. Ordinary tutorial tests replay the recorded responses and serve the
-metadata locally. They establish example correctness without depending on
-current network availability; live execution is a separate check.
-
-Service behavior: [EarthScope dataselect help](https://service.earthscope.org/fdsnws/dataselect/docs/1/help/)
-and [ObsPy `get_waveforms`](https://docs.obspy.org/packages/autogen/obspy.clients.fdsn.client.Client.get_waveforms.html).
+[EarthScope dataselect help](https://service.earthscope.org/fdsnws/dataselect/docs/1/help/) ·
+[ObsPy get_waveforms reference](https://docs.obspy.org/packages/autogen/obspy.clients.fdsn.client.Client.get_waveforms.html)

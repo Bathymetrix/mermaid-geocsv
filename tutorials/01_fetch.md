@@ -45,29 +45,28 @@ print(table.attrs["geocsv"].schema_version)
 Without `release`, fetch resolves the collection's latest pointer. Latest can change;
 retain the returned literal release ID to reproduce this download.
 
-## 2. Save every instrument and reuse identical local files
+## 2. Save selected instruments and reuse local files
 
-Omit instrument selection to download every instrument in the manifest.
-Pin `release` to keep using the snapshot selected above. `output_dir` chooses
-the parent directory:
+Pass a list of instrument IDs to select files in that order. Pin `release`
+to keep using the snapshot selected above. `output_dir` chooses the parent
+directory.
 
 ```python
-saved = geocsv.fetch(base_url=base_url, release=release,
+instrument_ids = ["P0045", "P0006"]
+saved = geocsv.fetch(instrument_ids, base_url=base_url, release=release,
                      output_dir="geocsv-downloads")
-reused = geocsv.fetch(base_url=base_url, release=release,
+reused = geocsv.fetch(instrument_ids, base_url=base_url, release=release,
                       output_dir="geocsv-downloads")
 assert [item.path for item in saved] == [item.path for item in reused]
 for item in saved:
     print(item.provenance.instrument_id, item.path)
 ```
 
-Identical local files are verified and reused. Conflicting bytes raise rather
-than being overwritten. Instrument files use `<instrument_id>.csv` and their
-downloaded filenames follow the manifest. The snapshot directory replaces
-only the timestamp's two time-separator colons with hyphens: a release can use a component such as
-`2026-11-16T18-00-00.000000Z`. Provenance retains the original colons and every
-fractional digit. Pass saved results directly to `read` to retain download
-provenance. `fetch(["P0006", "P0045"], ...)` selects instruments explicitly.
+On the second call, `fetch` verifies and reuses the local payloads. Conflicting
+bytes raise `FileExistsError`. The directory name uses hyphens in place of
+timestamp colons. Keep the literal `release` value for calls to `fetch`. Pass
+saved results to `read` to retain download provenance. Omit the instrument
+argument to select the entire manifest.
 
 ## 3. Download one instrument from the pinned snapshot
 

@@ -1,8 +1,7 @@
 # Read GeoCSV into pandas tables
 
 `geocsv.read` returns one typed pandas DataFrame per MERMAID GeoCSV file.
-This example uses a [P0006 rc3 subset](../data/fixtures/schema-1.0.0-rc3/README.md)
-generated with automaid v4.12.0.
+This example uses the [P0006 rc3 subset](../data/fixtures/schema-1.0.0-rc3/README.md).
 
 Companions: [Markdown](02_read.md) · [Notebook](02_read.ipynb).
 
@@ -56,8 +55,10 @@ gps[["measured_time", "measured_latitude", "measured_longitude",
      "measured_hdop", "measured_vdop", "clock_offset", "source_filename"]].head()
 ```
 
-The index, `source_index`, identifies each row's original position
-among the file's data records. Filtering keeps those labels. The `measured_time` and `derived_time` columns retain their distinct meanings.
+The `source_index` gives each record's zero-based position in the file's data
+records. Filtering keeps those labels. `measured_time` describes an observation
+epoch. `derived_time` holds a producer-derived epoch, such as a waveform's
+corrected start.
 
 ## 3. Inspect source metadata
 
@@ -65,40 +66,37 @@ among the file's data records. Filtering keeps those labels. The `measured_time`
 metadata = table.attrs["geocsv"]
 print(metadata.field_units["measured_pressure"])
 print(metadata.source_path)
+print(metadata.line_numbers[gps.index[0]])
 ```
 
 Keep `metadata` separately if needed later; arbitrary pandas transformations
 and exports may lose `attrs`.
 
-`read` also accepts UTF-8 bytes and results from [fetch](01_fetch.md). The optional
-`datetime_timezone` argument converts zoned timestamps to a requested timezone:
+## 4. Display timestamps in a different timezone
+
+`datetime_timezone` sets the returned timestamp timezone while preserving the
+instant. Input timestamps still use UTC.
 
 ```python
-converted = geocsv.read(path, datetime_timezone="America/Los_Angeles")
-converted[0]["measured_time"].head()
+local_table, = geocsv.read(path, datetime_timezone="America/Los_Angeles")
+source_index = gps.index[0]
+utc_time = table.loc[source_index, "measured_time"]
+local_time = local_table.loc[source_index, "measured_time"]
+print(utc_time, local_time)
+assert utc_time == local_time
 ```
 
-This changes the displayed timezone while preserving the instant.
+## 5. Read GeoCSV bytes
 
-## 4. Inspect CSV cells without schema typing
-
-For a downstream CSV-only inspection, pandas can retain every decoded cell as
-text. Disable automatic missing markers and numeric inference so leading-zero
-codes, literal `nan` and two-space Location values survive. This bypasses
-MERMAID schema validation and does not create association provenance; use
-`geocsv.read` for association inputs.
+UTF-8 bytes use the same parser as a local path. A table parsed from bare bytes
+has no source path. Pass [fetch results](01_fetch.md) directly to `read` to
+retain download provenance.
 
 ```python
-import pandas as pd
-
-raw_cells = pd.read_csv(path, comment="#", dtype="string",
-                        keep_default_na=False, skipinitialspace=False)
-print(raw_cells[["station", "location"]].head())
+memory_table, = geocsv.read(path.read_bytes())
+assert memory_table.equals(table)
+assert memory_table.attrs["geocsv"].source_path is None
 ```
 
-This example reads the included single-line-record fixture. The `comment="#"`
-shortcut is not a general GeoCSV parser for arbitrary multiline content.
-Empty cells remain empty strings in this inspection, rather than the typed
-reader's missing values.
 See the [read reference](../docs/read.md) for format and timestamp
 rules, or [plotting](06_plotting.md) for a quick visualization.

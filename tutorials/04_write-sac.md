@@ -55,14 +55,17 @@ Use your own output path to keep the file.
 with TemporaryDirectory() as directory:
     output = Path(directory) / "example.sac"
     trace.write(str(output), format="SAC")
-    reopened = read_waveforms(str(output))[0]
+    reopened, = read_waveforms(str(output), round_sampling_interval=False)
     print(reopened)
-    print(reopened.stats.sac.stla, reopened.stats.sac.stlo)
+    for field in ("stla", "stlo", "stdp"):
+        print(field, reopened.stats.sac[field])
 ```
 
-Keep ObsPy's default `keep_sac_header=True` to preserve the projected headers.
-SAC stores samples and floating headers at float32 precision; it does not
-preserve the full GeoCSV attachment. ObsPy overwrites existing output filenames.
+ObsPy's default `keep_sac_header=True` preserves the projected headers.
+`round_sampling_interval=False` reads the stored SAC interval without extra
+microsecond rounding. SAC stores floating headers and samples at float32
+precision. Keep the associated trace if you need its full GeoCSV attachment.
+ObsPy overwrites existing output filenames.
 
 ## 3. Write a Stream
 

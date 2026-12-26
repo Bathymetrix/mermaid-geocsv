@@ -159,9 +159,6 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
     for number, example in enumerate(examples, start=1):
         exec(compile(example, f"{name}.md:block-{number}", "exec"),
              namespace)
-    if operation == "fetch":
-        assert all(item.path.name == f"{item.provenance.instrument_id}.csv"
-                   for item in namespace["saved"])
     if operation == "plotting":
         assert not namespace["pressure"].empty
         assert not namespace["gps"].empty
@@ -189,6 +186,7 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         reopened = namespace["reopened"]
         assert reopened.stats.sac.stla == np.float32(namespace["trace"].stats.geocsv.estimated_latitude)
         assert reopened.stats.sac.stlo == np.float32(namespace["trace"].stats.geocsv.estimated_longitude)
+        assert reopened.stats.sac.stdp == np.float32(namespace["trace"].stats.geocsv.measured_pressure / 100)
         assert "stel" not in reopened.stats.sac
         np.testing.assert_array_equal(reopened.data, namespace["trace"].data.astype(np.float32))
         assert namespace["written_names"] == [
@@ -198,14 +196,19 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         assert namespace["downloads"][0].provenance.testing_only is True
         assert namespace["table"]["station"].eq("P0006").all()
         saved = namespace["saved"]
-        assert [item.provenance.instrument_id for item in saved] == ["P0006", "P0045"]
+        assert [item.provenance.instrument_id for item in saved] == ["P0045", "P0006"]
+        assert [item.path.name for item in saved] == ["P0045.csv", "P0006.csv"]
         assert all(item.path.is_file() for item in saved)
+        assert namespace["reused"] == saved
         assert namespace["pinned"][0].provenance.release_id == RC3_MANIFEST["created"]
         assert namespace["pinned"][0].content == namespace["downloads"][0].content
     if operation == "earthscope":
         assert waveform_requests == [98, 169, 239]
-        assert namespace["trace"].stats.geocsv.association.type == "single_segment"
-        assert namespace["waveform"].stats.geocsv.source_index == 239
+        associated_traces = namespace["associated_traces"]
+        assert list(associated_traces) == waveform_requests
+        for source_index, trace in associated_traces.items():
+            assert trace.stats.geocsv.source_index == source_index
+            assert trace.stats.geocsv.association.type == "single_segment"
         output_dir = namespace["output_dir"]
         assert len(list(output_dir.glob("*.mseed"))) == 3
         assert len(list(output_dir.glob("*.sac"))) == 3

@@ -45,7 +45,7 @@ class GeoCSVComment:
 
 @dataclass(frozen=True)
 class GeoCSVMetadata:
-    """Immutable dataset metadata stored at ``frame.attrs["geocsv"]``.
+    """Immutable dataset metadata stored at ``table.attrs["geocsv"]``.
 
     Attributes
     ----------
@@ -80,7 +80,7 @@ class GeoCSVMetadata:
     -----
     All mappings are read-only, including nested timestamp-resolution mappings.
     Resolution describes source notation, not clock accuracy. Metadata is
-    guaranteed on freshly parsed frames; pandas transformations may discard it.
+    guaranteed on freshly parsed tables; pandas transformations may discard it.
     See the reader specification for metadata and format details:
     https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/read.md
     """
@@ -115,7 +115,7 @@ class GeoCSVMetadata:
         }))
 
     def __deepcopy__(self, memo: dict) -> GeoCSVMetadata:
-        """Return this immutable value when frame metadata is deep-copied."""
+        """Return this immutable value when table metadata is deep-copied."""
         # pandas copies attrs during normal selection. This value is immutable,
         # so sharing it is safe and avoids copying read-only mapping proxies.
         return self
@@ -193,7 +193,7 @@ def read(
         One typed table per file, in input order. Each table has a zero-based
         ``source_index`` counting data records. Original column names and
         duplicate timestamps are retained. Immutable ``GeoCSVMetadata`` is stored at
-        ``frame.attrs["geocsv"]`` on each freshly parsed frame.
+        ``table.attrs["geocsv"]`` on each freshly parsed table.
 
     Raises
     ------
@@ -221,8 +221,8 @@ def read(
     if isinstance(source, (list, tuple)):
         if any(not isinstance(item, GeoCSVFetchResult) for item in source):
             raise TypeError("batch input must contain GeoCSVFetchResult values")
-        return [frame for item in source
-                for frame in read(item, datetime_timezone=datetime_timezone)]
+        return [table for item in source
+                for table in read(item, datetime_timezone=datetime_timezone)]
     download = None
     if isinstance(source, GeoCSVFetchResult):
         download = source.provenance
@@ -336,27 +336,27 @@ def _convert_value(value: str, field_type: str, field_name: str) -> object:
     return number
 
 
-def _validate_row(row, line_number):
+def _validate_record(record, line_number):
     """Validate the producer's measured and derived field groups."""
     common = {"type", "network", "station"}
 
     def require(fields):
         for name in sorted(fields):
-            if pd.isna(row[name]):
+            if pd.isna(record[name]):
                 raise GeoCSVError(f"line {line_number}: missing required {name}")
 
     require(common)
-    kind = row["type"]
+    kind = record["type"]
     if kind not in _REQUIRED:
         raise GeoCSVError(f"line {line_number}: unsupported row type {kind!r}")
     required = _REQUIRED[kind]
     require(required)
     applicable = common.union(required, _OPTIONAL[kind])
-    for name in row:
-        if name not in applicable and not pd.isna(row[name]):
+    for name in record:
+        if name not in applicable and not pd.isna(record[name]):
             raise GeoCSVError(f"line {line_number}: {name} is inapplicable to {kind}")
     if kind in {"gps", "pressure", "waveform"}:
-        filename = row["source_filename"]
+        filename = record["source_filename"]
         extensions = {"gps": (".MER", ".LOG"), "pressure": (".LOG",),
                       "waveform": (".MER",)}[kind]
         if (not filename.endswith(extensions) or "/" in filename or "\\" in filename
@@ -366,25 +366,25 @@ def _validate_row(row, line_number):
             mer_fix = filename.endswith(".MER")
             fields = ("measured_hdop", "measured_vdop") if mer_fix else ("clock_offset",)
             for name in fields:
-                if not pd.isna(row[name]):
+                if not pd.isna(record[name]):
                     raise GeoCSVError(f"line {line_number}: {name} is inapplicable to {filename}")
-    if kind == "pressure" and pd.isna(row["estimated_latitude"]) != pd.isna(row["estimated_longitude"]):
+    if kind == "pressure" and pd.isna(record["estimated_latitude"]) != pd.isna(record["estimated_longitude"]):
         raise GeoCSVError(f"line {line_number}: pressure estimated coordinates must occur together")
     if kind == "waveform":
-        if row["data_quality"] not in {"Q", "D"}:
+        if record["data_quality"] not in {"Q", "D"}:
             raise GeoCSVError(f"line {line_number}: waveform data_quality must be Q or D")
-        if row["data_quality"] == "Q":
+        if record["data_quality"] == "Q":
             require({"measured_pressure"})
-        if row["sample_rate"] <= 0 or row["sample_count"] <= 0:
+        if record["sample_rate"] <= 0 or record["sample_count"] <= 0:
             raise GeoCSVError(f"line {line_number}: waveform sample_rate and sample_count must be positive")
-        if not pd.isna(row["measured_pressure"]) and row["measured_pressure"] < 0:
+        if not pd.isna(record["measured_pressure"]) and record["measured_pressure"] < 0:
             raise GeoCSVError(f"line {line_number}: waveform measured_pressure must be nonnegative")
-    elif kind in {"downcrossing", "upcrossing"} and row["estimated_pressure"] < 0:
+    elif kind in {"downcrossing", "upcrossing"} and record["estimated_pressure"] < 0:
         raise GeoCSVError(f"line {line_number}: estimated_pressure must be nonnegative")
     for prefix in ("measured", "estimated"):
         for coordinate, limit in (("latitude", 90), ("longitude", 180)):
             name = f"{prefix}_{coordinate}"
-            value = row[name]
+            value = record[name]
             if not pd.isna(value) and not -limit <= value <= limit:
                 raise GeoCSVError(f"line {line_number}: {name} outside [{-limit}, {limit}]")
 
@@ -447,19 +447,19 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
         cells = _csv_record(line, lines, ",", line_number)
         if len(cells) != len(_COLUMNS):
             raise GeoCSVError(f"line {line_number}: data row has {len(cells)} fields; expected {len(_COLUMNS)}")
-        row = {}
+        record = {}
         for name, value, field_type in zip(_COLUMNS, cells, _TYPES):
             try:
-                row[name] = _convert_value(value, field_type, name)
+                record[name] = _convert_value(value, field_type, name)
             except (ValueError, OverflowError) as exc:
                 raise GeoCSVError(f"line {line_number}, field {name!r}: invalid {field_type} value {value!r}: {exc}") from exc
-        _validate_row(row, line_number)
+        _validate_record(record, line_number)
         for name in ("network", "station"):
-            if name in identities and row[name] != identities[name]:
+            if name in identities and record[name] != identities[name]:
                 raise GeoCSVError(f"line {line_number}: mixed {name} within one instrument file")
-            identities[name] = row[name]
+            identities[name] = record[name]
         for name in _COLUMNS:
-            columns[name].append(row[name])
+            columns[name].append(record[name])
         data_lines.append(line_number)
     if not header_seen:
         raise GeoCSVError("no column header found")
@@ -477,8 +477,8 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
         else:
             array = pd.array(columns[name], dtype={"string": "string", "float": "Float64", "integer": "Int64"}[kind])
         typed[name] = array
-    frame = pd.DataFrame(typed, index=pd.RangeIndex(len(data_lines), name="source_index"))
-    frame.attrs["geocsv"] = GeoCSVMetadata(
+    table = pd.DataFrame(typed, index=pd.RangeIndex(len(data_lines), name="source_index"))
+    table.attrs["geocsv"] = GeoCSVMetadata(
         source_path=source_path, comments=tuple(comments), schema_version=_SCHEMA_VERSION,
         created=declarations["created"].value, field_types=dict(zip(_COLUMNS, _TYPES)),
         field_units=dict(zip(_COLUMNS, _UNITS)),
@@ -489,4 +489,4 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
             for name, kind in zip(_COLUMNS, _TYPES) if kind == "datetime"},
         download=download, line_numbers=dict(enumerate(data_lines)),
     )
-    return [frame]
+    return [table]

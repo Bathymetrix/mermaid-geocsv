@@ -35,8 +35,8 @@ table = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")[0]
 
 ## 2. Plot pressure measurements
 
-Select pressure measurements from the first two weeks. Plot the source values
-in mbar, without converting them to depth:
+Select pressure records in the included prefix from June 27 through July 10,
+2018 UTC. Plot the reported gauge pressure in mbar.
 
 ```python
 pressure = table.loc[
@@ -72,8 +72,4 @@ fig.tight_layout()
 plt.show()
 ```
 
-Use `fig.savefig("p0006_gps.png", dpi=180)` to save the current figure.
-Further analysis is downstream of parsing; choose coordinate systems and any
-receiver (station) pressure-to-depth model explicitly for the scientific
-question. The optional SAC projection uses the documented approximation
-100 mbar per metre of MERMAID station depth in `stdp`.
+Use `fig.savefig("p0006_gps.png", dpi=180)` to save the GPS figure.

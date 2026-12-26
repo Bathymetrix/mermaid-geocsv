@@ -1,4 +1,4 @@
-"""Match waveform-acquisition rows and project MERMAID station metadata."""
+"""Match waveform-acquisition records and project MERMAID station metadata."""
 
 from bisect import bisect_left, bisect_right
 from decimal import Decimal, InvalidOperation
@@ -30,9 +30,9 @@ def _invalid_identity_fields(codes, *, source=False):
             or (not code.strip() and not (field == "location" and code == ("  " if source else "")))]
 
 
-def _coordinates(trace, row, metadata):
+def _coordinates(trace, record, metadata):
     missing = [field for field in ("estimated_latitude", "estimated_longitude")
-               if pd.isna(row.get(field, pd.NA))]
+               if pd.isna(record.get(field, pd.NA))]
     if missing:
         raise ValueError(f"{trace.id}: coordinate projection requires both estimated_latitude "
                          f"and estimated_longitude; missing {', '.join(missing)}")
@@ -41,7 +41,7 @@ def _coordinates(trace, row, metadata):
         ("estimated_latitude", "latitude", "degrees_north", -90, 90),
         ("estimated_longitude", "longitude", "degrees_east", -180, 180),
     ):
-        value = row[field]
+        value = record[field]
         if metadata.field_units.get(field) != unit:
             raise ValueError(f"{trace.id}: {field} requires declared units {unit}")
         if not isfinite(float(value)) or not lower <= value <= upper:
@@ -50,15 +50,15 @@ def _coordinates(trace, row, metadata):
     return AttribDict(projected)
 
 
-def _sac_header(trace, row, metadata, coordinates):
+def _sac_header(trace, record, metadata, coordinates):
     """Create ObsPy's fresh SAC baseline plus the available station fields."""
-    pressure = row.get("measured_pressure")
+    pressure = record.get("measured_pressure")
     if pressure is None or pd.isna(pressure):
-        quality = row.get("data_quality")
+        quality = record.get("data_quality")
         if not isinstance(quality, str) or quality != "D":
             raise ValueError(f"{trace.id}: missing measured_pressure; "
                              "only REQ source rows (data_quality D) may omit depth")
-        depth = -12345.0  # SAC undefined; never borrow another row's pressure.
+        depth = -12345.0  # SAC undefined when the source record has no pressure.
     else:
         if metadata.field_units.get("measured_pressure") != "mbar":
             raise ValueError(f"{trace.id}: measured_pressure requires declared units mbar")
@@ -74,9 +74,9 @@ def _sac_header(trace, row, metadata, coordinates):
     return headers
 
 
-def _source_last_sample_ns(time_ns, row):
+def _source_last_sample_ns(time_ns, record):
     """Return last-sample UTC nanoseconds, or None for unusable count/rate."""
-    count, rate = row["sample_count"], row["sample_rate"]
+    count, rate = record["sample_count"], record["sample_rate"]
     if (pd.isna(count) or not isfinite(float(count)) or count <= 0
             or not float(count).is_integer() or pd.isna(rate)
             or not isfinite(float(rate)) or rate <= 0):
@@ -84,10 +84,10 @@ def _source_last_sample_ns(time_ns, row):
     return time_ns + round(Decimal(int(count) - 1) * 1_000_000_000 / Decimal(str(rate)))
 
 
-def _row_context(dataset_index, row_index, metadata):
+def _record_context(dataset_index, record_index, metadata):
     return {"source": _source_name(metadata), "dataset": dataset_index,
-            "source_index": row_index,
-            "source_line": metadata.line_numbers.get(row_index, "unknown")}
+            "source_index": record_index,
+            "source_line": metadata.line_numbers.get(record_index, "unknown")}
 
 
 def _overlapping_events(trace, datasets, tolerance_ns):
@@ -97,15 +97,15 @@ def _overlapping_events(trace, datasets, tolerance_ns):
         indexed = event_index.get(sncl)
         if indexed is None:
             continue
-        events, timed_rows, timed_times, _, latest_ends = indexed
+        event_table, timed_records, timed_times, _, latest_ends = indexed
         first = bisect_left(latest_ends, trace.stats.starttime.ns - tolerance_ns)
         last = bisect_right(timed_times, trace.stats.endtime.ns + tolerance_ns)
-        for time_ns, row_index in timed_rows[first:last]:
-            row = events.loc[row_index]
-            end_ns = _source_last_sample_ns(time_ns, row)
+        for time_ns, record_index in timed_records[first:last]:
+            record = event_table.loc[record_index]
+            end_ns = _source_last_sample_ns(time_ns, record)
             if end_ns is not None and end_ns < trace.stats.starttime.ns - tolerance_ns:
                 continue
-            yield dataset_index, row_index, row, metadata
+            yield dataset_index, record_index, record, metadata
 
 
 def _association_details(trace, anchor, association_type, ranges):
@@ -118,18 +118,18 @@ def _association_details(trace, anchor, association_type, ranges):
     ranges = sorted(ranges, key=lambda item: (
         pd.Timestamp(item[0][2]["derived_time"]).value, item[0][0], item[0][1]))
     for match, first_sample, clipped_first, clipped_stop in ranges:
-        dataset_index, row_index, row, metadata = match
-        start_ns = pd.Timestamp(row["derived_time"]).value
-        source_rate = Decimal(str(row["sample_rate"]))
+        dataset_index, record_index, record, metadata = match
+        start_ns = pd.Timestamp(record["derived_time"]).value
+        source_rate = Decimal(str(record["sample_rate"]))
         reference = {"dataset_index": dataset_index,
-                     "source_index": int(row_index),
-                     "source_line": metadata.line_numbers.get(row_index)}
+                     "source_index": int(record_index),
+                     "source_line": metadata.line_numbers.get(record_index)}
         segments.append(AttribDict({
-            **{key: row[key] for key in IDENTITY},
+            **{key: record[key] for key in IDENTITY},
             "starttime": UTCDateTime(ns=start_ns),
-            "endtime": UTCDateTime(ns=_source_last_sample_ns(start_ns, row)),
+            "endtime": UTCDateTime(ns=_source_last_sample_ns(start_ns, record)),
             "sampling_rate_hz": float(source_rate),
-            "sample_count": int(row["sample_count"]),
+            "sample_count": int(record["sample_count"]),
             **reference,
             "waveform_sample_start": clipped_first,
             "waveform_sample_stop": clipped_stop,
@@ -169,10 +169,10 @@ def _validate_coverage(trace, overlapping):
     rate = Decimal(str(trace.stats.sampling_rate))
     intervals = []
     ranges = []
-    for dataset_index, row_index, row, metadata in overlapping:
+    for dataset_index, record_index, record, metadata in overlapping:
         context = (f"{trace.id}: source coverage "
-                   f"{_row_context(dataset_index, row_index, metadata)}")
-        count, source_rate = row["sample_count"], row["sample_rate"]
+                   f"{_record_context(dataset_index, record_index, metadata)}")
+        count, source_rate = record["sample_count"], record["sample_rate"]
         if (pd.isna(count) or not isfinite(float(count)) or count <= 0
                 or not float(count).is_integer()):
             raise ValueError(f"{context}: requires a positive integer sample_count")
@@ -182,7 +182,7 @@ def _validate_coverage(trace, overlapping):
                 <= float(source_rate)
                 <= trace.stats.sampling_rate + SAMPLE_RATE_TOLERANCE_HZ):
             raise ValueError(f"{context}: incompatible sample_rate={source_rate}")
-        offset_ns = pd.Timestamp(row["derived_time"]).value - trace.stats.starttime.ns
+        offset_ns = pd.Timestamp(record["derived_time"]).value - trace.stats.starttime.ns
         first_sample = round(Decimal(offset_ns) * rate / 1_000_000_000)
         stop_sample = first_sample + int(count)
         clipped_first = max(0, first_sample)
@@ -204,7 +204,7 @@ def _validate_coverage(trace, overlapping):
                 raise ValueError(f"{context}: retained sample {sample} is off the waveform "
                                  "sample grid by more than half a sample interval")
         intervals.append((clipped_first, clipped_stop))
-        ranges.append(((dataset_index, row_index, row, metadata),
+        ranges.append(((dataset_index, record_index, record, metadata),
                        first_sample, clipped_first, clipped_stop))
     covered = 0
     for first_sample, stop_sample in sorted(intervals):
@@ -253,14 +253,14 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     datasets = []
     seen_events = {}
     required = set(IDENTITY) | {"derived_time", "sample_rate", "sample_count"}
-    for dataset_index, frame in enumerate(tables):
-        metadata = frame.attrs.get("geocsv")
-        if "type" not in frame:
+    for dataset_index, table in enumerate(tables):
+        metadata = table.attrs.get("geocsv")
+        if "type" not in table:
             continue
-        events = frame.loc[frame["type"].eq("waveform")]
-        if events.empty:
+        event_table = table.loc[table["type"].eq("waveform")]
+        if event_table.empty:
             continue
-        missing = required - set(events.columns)
+        missing = required - set(event_table.columns)
         if missing:
             raise ValueError(f"waveform dataset {dataset_index} lacks columns {sorted(missing)}")
         if not isinstance(metadata, GeoCSVMetadata) or metadata.schema_version != _SCHEMA_VERSION:
@@ -268,10 +268,10 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         if metadata.field_units.get("sample_rate") != "hertz":
             raise ValueError(f"dataset {dataset_index}: sample_rate requires declared units hertz")
         reserved = {"source_index", "source_line", "dataset_index", "metadata",
-                    "association"} & set(frame.columns)
+                    "association"} & set(table.columns)
         if reserved:
             raise ValueError(f"event columns collide with attachment keys: {sorted(reserved)}")
-        container_conflicts = set(frame.columns) & set(dir(AttribDict))
+        container_conflicts = set(table.columns) & set(dir(AttribDict))
         if container_conflicts:
             raise ValueError(
                 f"event dataset {dataset_index} ({_source_name(metadata)}): columns collide "
@@ -279,33 +279,33 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                 f"{sorted(container_conflicts)}; stats.geocsv uses this container, "
                 "so source columns must not shadow its attributes or methods")
         event_index = {}
-        for sncl, group in events.groupby(list(IDENTITY), sort=False, dropna=False):
+        for sncl, identity_table in event_table.groupby(list(IDENTITY), sort=False, dropna=False):
             invalid = _invalid_identity_fields(sncl, source=True)
             if invalid:
                 raise ValueError(
                     f"{_source_name(metadata)}, dataset {dataset_index}, rows "
-                    f"{list(group.index)}: invalid event identity fields {invalid}; "
+                    f"{list(identity_table.index)}: invalid event identity fields {invalid}; "
                     "network, station, channel require nonempty strings; location "
                     "requires a nonempty code or two literal spaces")
             # Compare the defined source blank code without rewriting either identity.
             sncl = tuple("" if field == "location" and code == "  " else code
                          for field, code in zip(IDENTITY, sncl))
-            timed_rows, incomplete_rows = [], []
-            for row_index, row in group.iterrows():
-                time = row["derived_time"]
+            timed_records, incomplete_records = [], []
+            for record_index, record in identity_table.iterrows():
+                time = record["derived_time"]
                 if pd.isna(time) or pd.Timestamp(time).tzinfo is None:
-                    incomplete_rows.append((row_index,
+                    incomplete_records.append((record_index,
                                             "missing or timezone-naive derived_time; row is ineligible"))
                     continue
                 time_ns = pd.Timestamp(time).value
-                count, source_rate = row['sample_count'], row['sample_rate']
+                count, source_rate = record['sample_count'], record['sample_rate']
                 if (not pd.isna(count) and isfinite(float(count)) and count > 0
                         and float(count).is_integer() and not pd.isna(source_rate)
                         and isfinite(float(source_rate)) and source_rate > 0):
                     key = (sncl, time_ns, int(count), float(source_rate))
-                    source = _row_context(dataset_index, row_index, metadata)
+                    source = _record_context(dataset_index, record_index, metadata)
                     if key in seen_events:
-                        end_ns = _source_last_sample_ns(time_ns, row)
+                        end_ns = _source_last_sample_ns(time_ns, record)
                         affected = [
                             f"trace {index} {trace.id} at {trace.stats.starttime} "
                             f"through {trace.stats.endtime}"
@@ -324,15 +324,15 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                             "the source ambiguity or fill headers manually outside "
                             "geocsv.associate")
                     seen_events[key] = source
-                timed_rows.append((time_ns, row_index))
-            timed_rows.sort()
-            timed_times = tuple(item[0] for item in timed_rows)
+                timed_records.append((time_ns, record_index))
+            timed_records.sort()
+            timed_times = tuple(item[0] for item in timed_records)
             latest_ends = []
-            for time_ns, row_index in timed_rows:
-                end_ns = _source_last_sample_ns(time_ns, group.loc[row_index])
+            for time_ns, record_index in timed_records:
+                end_ns = _source_last_sample_ns(time_ns, identity_table.loc[record_index])
                 latest_ends.append(max(end_ns if end_ns is not None else time_ns,
                                        latest_ends[-1] if latest_ends else time_ns))
-            event_index[sncl] = (group, timed_rows, timed_times, incomplete_rows, latest_ends)
+            event_index[sncl] = (identity_table, timed_records, timed_times, incomplete_records, latest_ends)
         datasets.append((dataset_index, event_index, metadata))
 
     associations = []
@@ -360,19 +360,19 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
             indexed = event_index.get(sncl)
             if indexed is None:
                 continue
-            events, timed_rows, timed_times, incomplete_rows, _ = indexed
+            event_table, timed_records, timed_times, incomplete_records, _ = indexed
             incomplete_events.extend({
                 "source": _source_name(metadata), "dataset": dataset_index,
-                "source_index": row_index, "reason": reason,
-            } for row_index, reason in incomplete_rows)
+                "source_index": record_index, "reason": reason,
+            } for record_index, reason in incomplete_records)
             first = bisect_left(timed_times, trace_time_ns - tolerance_ns)
             last = bisect_right(timed_times, trace_time_ns + tolerance_ns)
-            for time_ns, row_index in timed_rows[first:last]:
-                row = events.loc[row_index]
+            for time_ns, record_index in timed_records[first:last]:
+                record = event_table.loc[record_index]
                 difference_ns = abs(time_ns - trace_time_ns)
                 if difference_ns > tolerance_ns:
                     continue
-                count, source_rate = row["sample_count"], row["sample_rate"]
+                count, source_rate = record["sample_count"], record["sample_rate"]
                 reasons = []
                 if pd.isna(count) or count != trace.stats.npts:
                     reasons.append(f"sample_count={count} differs from npts={trace.stats.npts}")
@@ -382,8 +382,8 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                            <= rate + SAMPLE_RATE_TOLERANCE_HZ)
                 if not rate_ok:
                     reasons.append(f"sample_rate={source_rate} incompatible with {rate} Hz")
-                match = (dataset_index, row_index, row, metadata)
-                candidates.append({**_row_context(dataset_index, row_index, metadata),
+                match = (dataset_index, record_index, record, metadata)
+                candidates.append({**_record_context(dataset_index, record_index, metadata),
                                    "reasons": reasons})
                 if reasons:
                     continue
@@ -394,14 +394,14 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
             overlapping = list(_overlapping_events(trace, datasets, tolerance_ns))
             anchors = []
             for match in overlapping:
-                dataset_index, row_index, row, metadata = match
-                source_ns = pd.Timestamp(row["derived_time"]).value
-                end_ns = _source_last_sample_ns(source_ns, row)
+                dataset_index, record_index, record, metadata = match
+                source_ns = pd.Timestamp(record["derived_time"]).value
+                end_ns = _source_last_sample_ns(source_ns, record)
                 if (end_ns is not None and source_ns - tolerance_ns
                         <= trace_time_ns <= end_ns + tolerance_ns):
                     anchors.append(match)
             if len(anchors) > 1:
-                contexts = [dict(_row_context(item[0], item[1], item[3]),
+                contexts = [dict(_record_context(item[0], item[1], item[3]),
                                  derived_time=str(item[2]["derived_time"]),
                                  sample_count=item[2]["sample_count"],
                                  sample_rate=item[2]["sample_rate"])
@@ -447,14 +447,14 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
 
     plans = []
     for trace, anchor, association_type, ranges in associations:
-        dataset_index, row_index, row, metadata = anchor
-        attachment = AttribDict({**row.to_dict(), "source_index": row_index,
-                                 "source_line": metadata.line_numbers.get(row_index),
+        dataset_index, record_index, record, metadata = anchor
+        attachment = AttribDict({**record.to_dict(), "source_index": record_index,
+                                 "source_line": metadata.line_numbers.get(record_index),
                                  "dataset_index": dataset_index, "metadata": metadata,
                                  "association": _association_details(
                                      trace, anchor, association_type, ranges)})
-        coordinates = _coordinates(trace, row, metadata)
-        headers = _sac_header(trace, row, metadata, coordinates) if create_sac_header else None
+        coordinates = _coordinates(trace, record, metadata)
+        headers = _sac_header(trace, record, metadata, coordinates) if create_sac_header else None
         plans.append((trace, attachment, coordinates, headers))
 
     for trace, attachment, coordinates, headers in plans:

@@ -2,7 +2,8 @@
 
 `geocsv.associate` attaches the matching GeoCSV waveform-acquisition record
 and MERMAID receiver (station) coordinates to an ObsPy Trace or Stream.
-The rc3 row type `waveform` identifies an original contiguous waveform segment. These examples use included MiniSEED and GeoCSV fixtures and run offline.
+A `waveform` record describes an original contiguous segment. The included
+MiniSEED and GeoCSV fixtures let these examples run offline.
 
 Companions: [Markdown](03_associate.md) · [Notebook](03_associate.ipynb).
 
@@ -68,7 +69,8 @@ for item in stream:
     print(item.id, item.stats.geocsv.source_index)
 ```
 
-If any match or required projection fails, the whole Stream is left unchanged.
+Association validates the whole Stream before writing any attachments. The
+[association tests](../tests/test_associate.py) exercise batch failures.
 
 ## 3. Associate a clipped window
 
@@ -85,9 +87,8 @@ print(window.stats.geocsv.association.type)  # anchor_segment
 
 The source must cover every retained waveform sample. The attached position
 remains the source segment's first-sample position, adopted for the window
-using the unchanged producer estimate. Consult the automaid version in the
-GeoCSV producer header for estimation methods and assumptions. Clip or combine waveforms before
-association; later waveform edits do not refresh the attachment.
+using the unchanged producer estimate. Clip or combine waveforms before
+association so the report describes the final window.
 
 ## 4. Associate a combined window
 
@@ -103,12 +104,15 @@ combined = read_waveforms(str(combined_dir / "*.mseed"))
 combined.merge(method=1, interpolation_samples=0, misalignment_threshold=0)
 combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0045.csv")
 geocsv.associate(combined, combined_tables, allow_first_segment=True)
-print(combined[0].stats.geocsv.association.type)  # anchor_segment
-print(combined[0].stats.geocsv.association.coverage_segments)
+report = combined[0].stats.geocsv.association
+print(report.type)  # anchor_segment
+for segment in report.coverage_segments:
+    print(segment.source_index, segment.waveform_sample_start, segment.waveform_sample_stop)
 ```
 
-The final window must have a unique containing anchor and complete source-grid
-coverage. Overlapping ranges count once. Association performs no merge itself.
+Each line gives a source record's index and its start-inclusive, stop-exclusive
+range on the combined waveform grid. The ranges overlap and their union covers
+the entire window.
 
 For optional `create_sac_header=True` and writing with ObsPy, see the
 [SAC tutorial](04_write-sac.md). See the [association API](../docs/associate.md)

@@ -40,7 +40,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         absent. Every match and projection validates before any trace is modified.
     tables : list of pandas.DataFrame
         Tables returned by ``read``, retaining source indices and immutable
-        ``frame.attrs["geocsv"]`` metadata. May span datasets and files. Matching
+        ``table.attrs["geocsv"]`` metadata. May span datasets and files. Matching
         requires complete SNCL, timezone-aware starts, sample counts, and rates
         in ``hertz``. Known blank source location is exactly two literal spaces.
         Coordinates require latitude and longitude in ``degrees_north``
