@@ -35,10 +35,10 @@ def main():
     from obspy import read
 
     tables = geocsv.read(fixtures / "schema-1.0.0-rc3/P0006.csv")
-    frame, = tables
-    assert frame.index.name == "source_index"
-    assert str(frame["sample_count"].dtype) == "Int64"
-    assert frame.attrs["geocsv"].source_path.is_absolute()
+    table, = tables
+    assert table.index.name == "source_index"
+    assert str(table["sample_count"].dtype) == "Int64"
+    assert table.attrs["geocsv"].source_path.is_absolute()
 
     waveform, = read(str(fixtures /
         "P0006/waveforms/20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed"))
