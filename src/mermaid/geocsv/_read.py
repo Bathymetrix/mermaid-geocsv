@@ -198,8 +198,7 @@ def read(
     Raises
     ------
     GeoCSVError
-        Content is malformed or unsupported, or timezone conversion is requested
-        for a non-missing timezone-naive datetime.
+        Content is malformed or unsupported, including invalid UTC timestamps.
     GeoCSVFetchError
         A saved fetch result no longer matches its recorded size or checksum.
     TypeError

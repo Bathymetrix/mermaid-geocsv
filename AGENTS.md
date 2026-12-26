@@ -32,7 +32,7 @@ Preserve explicit source values, including zero and literal two-space Location.
 CSV decoding, declared typing and documented projections from complete source
 values are permitted; they do not authorize inference or default filling.
 Finite signed gauge pressure readings preserve reported gauge error.
-Recording pressure and crossing proxies remain nonnegative. Never clamp,
+Waveform pressure and crossing pressure proxies remain nonnegative. Never clamp,
 replace, offset-correct or discard a reported gauge value during parsing or projection.
 
 This repository does not handle earthquake parameters. Do not add earthquake-source
@@ -102,11 +102,11 @@ Network, Station, and Channel must be nonempty; complete association identity
 cannot be missing. Only empty decoded CSV cells are missing. Nonempty strings
 such as `nan` and `NaT` are literal; invalid nonempty numeric/datetime values
 raise. Do not retain declared alternate missing markers. Whitespace-only cells
-are invalid except the two-space Location code. Source preflight rejects invalid Recording
-identities and duplicate complete SNCL/UTC-time/count/rate matching keys before
+are invalid except the two-space Location code. Source preflight rejects invalid identities in
+GeoCSV `waveform` rows and duplicate complete SNCL/UTC-time/count/rate matching keys before
 trace matching. Different counts may disambiguate the same SNCL/time. Resolve
 every trace match before building projections; validate all projections before
-mutating traces. DataQuality remains independent source evidence, not a filter.
+mutating traces. Source `data_quality` remains independent evidence, not a filter.
 
 The source position is the producer-estimated receiver position at the source
 segment's first sample, irrespective of when a repeat request was made.
@@ -114,7 +114,7 @@ Do not average position over the waveform. Strict association requires original
 start/count agreement. With explicit `allow_first_segment=True`, a unique
 same-SNCL source interval must contain the downloaded waveform's first sample;
 never assume the nearest earlier row contains it. This supports starts and
-ends inside source segments and longer combined windows. Source `SampleCount`
+ends inside source segments and longer combined windows. Source `sample_count`
 remains necessary to establish intervals, but need not equal downloaded `npts`.
 Retain complete, gap-free source sample coverage after clipping ranges to the
 waveform bounds and counting overlaps once. Retained boundary samples must
@@ -169,7 +169,7 @@ waveform/export verification. Do not restore a public package writer. SAC wavefo
 to SAC storage precision. Expect uncalibrated input; instrument correction,
 response removal and counts-to-pressure calibration are outside repository scope.
 Preserve association-time waveform sample count
-separately from raw source SampleCount so publisher verification can detect later length changes.
+separately from the source `sample_count` so publisher verification can detect later length changes.
 Keep deferred mappings in `notes/open-questions.md`; do not
 reserve an unimplemented argument in the current associator.
 

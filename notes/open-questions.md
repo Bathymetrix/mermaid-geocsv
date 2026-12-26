@@ -72,7 +72,7 @@ These are scope decisions requiring concrete consumers and scientific rules,
 not promised APIs: GeoCSV authoring, resampled/transformed acquisition
 reconstruction, StationXML/Inventory conversion and position epochs, live
 metadata synchronization, and package-managed association persistence.
-Production promotion remains a separate [publication decision](../../mermaid-publisher/docs/geocsv/contract.md#testing-only-boundary).
+Production promotion remains a separate [publication decision](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/contract.md#testing-only-boundary).
 
 Additional [SAC mappings](../docs/associate.md#sac-headers) require explicit agreement.
 

@@ -24,7 +24,7 @@ multi-trace Stream and overwrites existing filenames. An exclusively opened
 binary file (`open(..., "xb")`) can enforce overwrite refusal. An I/O failure
 can leave partial files; batch writing is not transactional. The package
 performs no export-time validation. The publisher owns
-[final waveform and SAC verification](../../mermaid-publisher/docs/geocsv/sac-verification.md).
+[final waveform and SAC verification](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/sac-verification.md).
 
 ## Independent comparison references
 

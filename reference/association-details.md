@@ -284,7 +284,7 @@ accuracy. Rate from an independently measured first-to-last duration is
 `(npts - 1) / duration`; a duration spanning `npts` whole intervals uses
 `npts / duration`. Deriving rate from ObsPy's rate-derived endtime is circular.
 Raw-MER and encoding precision remain an
-[open investigation](../../automaid/docs/geocsv.md#mermaid-sampling-rate-follow-up).
+[open investigation](https://github.com/earthscopeoceans/automaid/blob/master/docs/geocsv.md#mermaid-sampling-rate-follow-up).
 
 The [P0045 fixture](../tests/fixtures/association/P0045_20220115/README.md)
 and [preserved P0006 service response](../tests/fixtures/association/P0006_20180713_earthscope/README.md)

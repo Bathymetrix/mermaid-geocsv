@@ -99,7 +99,7 @@ associates their metadata, and compares SAC exports with independent fixtures.
 
 The public testing collection uses immutable, manifest-pinned snapshots. Unit
 tests serve rc3 fixtures over local HTTP and replay saved EarthScope responses.
-See the [hosting runbook](../bathymetrix-site/docs/geocsv-hosting.md).
+See the [hosting runbook](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md).
 
 Further details are available in the [association report reference](reference/association-details.md),
 [SAC verification reference](reference/sac-verification.md), and

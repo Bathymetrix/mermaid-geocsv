@@ -54,7 +54,7 @@ GPS time at that fix.
 Offsets around −1.6 billion seconds indicate acquisition-board resets to Unix
 time zero (1970). LOG GPS fixes retain unitless `measured_hdop` and
 `measured_vdop` when available.
-The [producer rules](../../automaid/docs/geocsv.md) describe modeled pressure
+The [producer rules](https://github.com/earthscopeoceans/automaid/blob/master/docs/geocsv.md) describe modeled pressure
 positions and retained crossing anchor epochs.
 
 The reader keeps both time columns, including their missing values and

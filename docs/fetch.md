@@ -8,7 +8,7 @@ returns a list of immutable `GeoCSVFetchResult` values, one per selected file.
 - `base_url` is the HTTP(S) collection root, without a query or fragment. The
   public MERMAID collection currently serves testing data.
   [Testing collection](https://bathymetrix.com/geocsv/testing/) ·
-  [Hosting runbook](../../bathymetrix-site/docs/geocsv-hosting.md)
+  [Hosting runbook](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md)
 - `release=None` resolves `latest.json` once and pins the call to that manifest.
   Pass an explicit release ID to bypass latest. Use the literal ID, including
   timestamp colons and fractional digits. Only the URL and local directory
@@ -44,4 +44,4 @@ A batch failure returns no result list. Earlier verified disk downloads and
 their manifest remain available for reuse.
 
 [Fetch tutorial](../tutorials/01_fetch.md) ·
-[Publication and download contract](../../mermaid-publisher/docs/geocsv/contract.md)
+[Publication and download contract](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/contract.md)
