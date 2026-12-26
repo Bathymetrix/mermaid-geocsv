@@ -11,8 +11,11 @@ import pytest
 from mermaid import geocsv
 
 
-def test_fetch_public_api():
+def test_package_version():
     assert geocsv.__version__ == "0.31.0"
+
+
+def test_fetch_public_api():
     assert {"fetch", "GeoCSVFetchResult", "GeoCSVDownload", "GeoCSVFetchError"} <= set(geocsv.__all__)
     parameters = inspect.signature(geocsv.fetch).parameters
     assert parameters["instrument_ids"].default is None
@@ -53,13 +56,13 @@ def test_optional_obspy_imports(missing_module):
 
         assert "obspy" not in sys.modules
         assert "mermaid.geocsv._associate" not in sys.modules
-        frame, = geocsv.read(sys.argv[2])
-        assert len(frame) == 2
-        assert frame.index.name == "source_index"
-        assert str(frame["estimated_latitude"].dtype) == "Float64"
-        assert frame.attrs["geocsv"].source_path.is_absolute()
+        table, = geocsv.read(sys.argv[2])
+        assert len(table) == 2
+        assert table.index.name == "source_index"
+        assert str(table["estimated_latitude"].dtype) == "Float64"
+        assert table.attrs["geocsv"].source_path.is_absolute()
         try:
-            geocsv.associate(None, [frame], create_sac_header=True)
+            geocsv.associate(None, [table], create_sac_header=True)
         except ImportError as exc:
             if missing_module == "obspy":
                 assert "mermaid-geocsv[obspy]" in str(exc)

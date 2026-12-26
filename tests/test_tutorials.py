@@ -118,7 +118,7 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         fixtures = ROOT / "data/fixtures/P0006/waveforms"
         manifest = json.loads((fixtures / "manifest.json").read_text())
         waveform_requests = []
-        source, = geocsv.read(RC3_FIXTURES / "P0006.csv")
+        table, = geocsv.read(RC3_FIXTURES / "P0006.csv")
 
         def replay_waveforms(**kwargs):
             example = manifest["examples"][len(waveform_requests)]
@@ -128,9 +128,9 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
                 if key in {"starttime", "endtime"}:
                     from obspy import UTCDateTime
 
-                    row = source.loc[example["source_record_index"]]
-                    start = UTCDateTime(row.derived_time.isoformat())
-                    last = start + (int(row.sample_count) - 1) / float(row.sample_rate)
+                    record = table.loc[example["source_record_index"]]
+                    start = UTCDateTime(record.derived_time.isoformat())
+                    last = start + (int(record.sample_count) - 1) / float(record.sample_rate)
                     expected = start - 1 if key == "starttime" else last + 1
                     assert kwargs[key].ns == expected.ns
                 else:
@@ -209,15 +209,3 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         output_dir = namespace["output_dir"]
         assert len(list(output_dir.glob("*.mseed"))) == 3
         assert len(list(output_dir.glob("*.sac"))) == 3
-
-
-def test_earthscope_tutorial_fixture_provenance():
-    fixtures = ROOT / "data/fixtures/P0006/waveforms"
-    manifest = json.loads((fixtures / "manifest.json").read_text())
-    entries = []
-    for example in manifest["examples"]:
-        entries.extend(example[key] for key in ("mseed", "sac", "request"))
-    for entry in entries:
-        content = (fixtures / entry["path"]).read_bytes()
-        assert len(content) == entry["size_bytes"]
-        assert hashlib.sha256(content).hexdigest() == entry["sha256"]

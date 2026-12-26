@@ -1,10 +1,12 @@
-"""Offline workflow evidence from a preserved, clipped EarthScope response."""
+"""Association of a saved EarthScope response and of parsed source location codes."""
 
-import hashlib
+import csv
+import io
 import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 obspy = pytest.importorskip("obspy")
@@ -15,20 +17,11 @@ from mermaid import geocsv
 
 FIXTURE = Path(__file__).parent / "fixtures/association/P0006_20180713_earthscope"
 MANIFEST = json.loads((FIXTURE / "manifest.json").read_text())
+PRODUCER_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc3"
 
 
-def test_response_provenance_and_known_overlapping_originals():
+def test_earthscope_response_matches_known_overlapping_originals():
     request = MANIFEST["request"]
-    files = [request]
-    files.extend(original[extension] for original in MANIFEST["originals"]
-                 for extension in ("mseed", "sac"))
-    for item in files:
-        content = (FIXTURE / item["path"]).read_bytes()
-        assert len(content) == item["size_bytes"]
-        assert hashlib.sha256(content).hexdigest() == item["sha256"]
-    assert request["status"] == 200
-    assert request["url"].startswith("https://service.earthscope.org/fdsnws/dataselect/1/query?")
-
     response, = obspy.read(str(FIXTURE / request["path"]), format="MSEED")
     detected, requested = [obspy.read(str(FIXTURE / item["mseed"]["path"]))[0]
                            for item in MANIFEST["originals"]]
@@ -62,7 +55,7 @@ def test_response_provenance_and_known_overlapping_originals():
 def test_clipped_earthscope_response_association_and_sac_export(tmp_path):
     # Read raw response bytes directly: no client trim, explicit merge, resampling or fill.
     waveform, = obspy.read(str(FIXTURE / MANIFEST["request"]["path"]), format="MSEED")
-    tables = geocsv.read(Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
+    tables = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
     original = waveform.copy()
     with pytest.raises(ValueError, match="no match"):
         geocsv.associate(waveform, tables, time_tolerance=0.001)
@@ -80,10 +73,10 @@ def test_clipped_earthscope_response_association_and_sac_export(tmp_path):
     assert report.waveform_start_offset_seconds == 6.897559
     first, second = report.coverage_segments
     assert first.location == second.location == waveform.stats.location == "00"
-    assert [(row.dataset_index, row.source_index, row.source_line)
-            for row in (first, second)] == [(0, 237, 252), (0, 238, 253)]
-    assert [(row.waveform_sample_start, row.waveform_sample_stop)
-            for row in (first, second)] == [(0, 4630), (438, 9403)]
+    assert [(segment.dataset_index, segment.source_index, segment.source_line)
+            for segment in (first, second)] == [(0, 237, 252), (0, 238, 253)]
+    assert [(segment.waveform_sample_start, segment.waveform_sample_stop)
+            for segment in (first, second)] == [(0, 4630), (438, 9403)]
     assert first.starttime < waveform.stats.starttime < first.endtime
     assert second.starttime < waveform.stats.endtime < second.endtime
     assert first.waveform_sample_stop - second.waveform_sample_start == 4192
@@ -118,3 +111,29 @@ def test_clipped_earthscope_response_association_and_sac_export(tmp_path):
     np.testing.assert_array_equal(actual.data, original.data.astype(np.float32))
     assert waveform.stats == before_export.stats
     np.testing.assert_array_equal(waveform.data, before_export.data)
+
+
+@pytest.mark.parametrize("source_code,trace_code", [("40", "40"), ("  ", "")])
+def test_associate_preserves_literal_location_codes_from_parsed_payload(source_code, trace_code):
+    lines = (PRODUCER_FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)
+    header = next(i for i, line in enumerate(lines) if not line.startswith("#"))
+    fields = next(csv.reader([lines[header]]))
+    record = next(item for item in csv.DictReader(lines[header:]) if item["type"] == "waveform")
+    record.update(location=source_code, channel="MDH", sample_rate="2.5", sample_count="4")
+    contents = io.StringIO(newline="")
+    contents.writelines(lines[:header + 1])
+    csv.DictWriter(contents, fields, quoting=csv.QUOTE_ALL, lineterminator="\n").writerow(record)
+    tables = geocsv.read(contents.getvalue().encode())
+    trace = obspy.Trace(np.arange(4, dtype=np.int32), header={
+        "network": record["network"], "station": record["station"], "location": trace_code,
+        "channel": "MDH", "starttime": obspy.UTCDateTime(record["derived_time"]),
+        "sampling_rate": 2.5,
+    })
+    geocsv.associate(trace, tables, create_sac_header=True)
+    assert trace.stats.geocsv.location == source_code
+    assert trace.stats.geocsv.type == "waveform"
+    assert trace.stats.geocsv.source_filename == record["source_filename"]
+    assert pd.isna(trace.stats.geocsv.measured_hdop)
+    assert pd.isna(trace.stats.geocsv.measured_vdop)
+    assert set(trace.stats.coordinates) == {"latitude", "longitude"}
+    assert "stel" not in trace.stats.sac

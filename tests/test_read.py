@@ -3,24 +3,29 @@ from copy import deepcopy
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 import csv
+import hashlib
 import io
+import json
+import re
 
 import pandas as pd
 import pytest
 from mermaid import geocsv
 
 FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc3/example.csv'
+ROOT = Path(__file__).parents[1]
+PRODUCER_FIXTURES = ROOT / "data/fixtures/schema-1.0.0-rc3"
 
 
-def payload(rows=None, headers=None):
+def payload(edit_records=None, headers=None):
     lines = FIXTURE.read_text().splitlines(keepends=True)
     boundary = next(i for i, line in enumerate(lines) if line.startswith('type,'))
     if headers is not None:
         lines[:boundary] = headers(lines[:boundary])
         boundary = next(i for i, line in enumerate(lines) if line.startswith('type,'))
-    if rows is not None:
+    if edit_records is not None:
         records = list(csv.reader(lines[boundary:]))
-        rows(records)
+        edit_records(records)
         stream = io.StringIO(newline='')
         csv.writer(stream, lineterminator='\n').writerows(records)
         return (''.join(lines[:boundary]) + stream.getvalue()).encode()
@@ -30,18 +35,18 @@ def payload(rows=None, headers=None):
 def test_complete_example_types_order_and_provenance(tmp_path):
     source = tmp_path / 'source.csv'
     source.write_bytes(payload())
-    frame, = geocsv.read(source)
-    assert frame.shape == (8, 21)
-    assert frame.index.equals(pd.RangeIndex(8, name='source_index'))
-    assert str(frame.measured_time.dtype) == 'datetime64[ns, UTC]'
-    assert frame.sample_count.dtype == 'Int64'
-    assert all(frame[name].dtype == 'Float64' for name in ['measured_latitude', 'estimated_latitude', 'clock_offset'])
-    assert frame.location.loc[3] == '  '
-    assert frame.location.loc[7] == '01'
-    assert pd.isna(frame.measured_pressure.loc[7]) and pd.isna(frame.clock_offset.loc[5])
-    assert frame.time_correction_applied.loc[3] == -.75
-    assert frame.time_correction_applied.loc[7] == 1.5
-    metadata = frame.attrs['geocsv']
+    table, = geocsv.read(source)
+    assert table.shape == (8, 21)
+    assert table.index.equals(pd.RangeIndex(8, name='source_index'))
+    assert str(table.measured_time.dtype) == 'datetime64[ns, UTC]'
+    assert table.sample_count.dtype == 'Int64'
+    assert all(table[name].dtype == 'Float64' for name in ['measured_latitude', 'estimated_latitude', 'clock_offset'])
+    assert table.location.loc[3] == '  '
+    assert table.location.loc[7] == '01'
+    assert pd.isna(table.measured_pressure.loc[7]) and pd.isna(table.clock_offset.loc[5])
+    assert table.time_correction_applied.loc[3] == -.75
+    assert table.time_correction_applied.loc[7] == 1.5
+    metadata = table.attrs['geocsv']
     assert metadata.source_path == source.resolve()
     assert metadata.schema_version == '1.0.0-rc3'
     assert metadata.created == '2026-10-29T00:00:00.123456Z'
@@ -55,15 +60,15 @@ def test_complete_example_types_order_and_provenance(tmp_path):
     with pytest.raises(FrozenInstanceError):
         metadata.created = 'changed'
     converted, = geocsv.read(source, datetime_timezone='Pacific/Honolulu')
-    assert converted.measured_time.loc[0].value == frame.measured_time.loc[0].value
+    assert converted.measured_time.loc[0].value == table.measured_time.loc[0].value
 
 
 @pytest.mark.parametrize('literal', ['nan', 'NA', 'NULL', 'NaT', '01', ' comma,"quote"\n#continuation'])
 def test_literal_strings_and_csv_escaping(literal):
-    content = payload(rows=lambda records: [row.__setitem__(4, literal) for row in records[1:]])
-    frame, = geocsv.read(content)
-    assert frame.station.tolist() == [literal] * 8
-    assert frame.attrs['geocsv'].line_numbers[1] == (13 if '\n' in literal else 12)
+    content = payload(edit_records=lambda records: [record.__setitem__(4, literal) for record in records[1:]])
+    table, = geocsv.read(content)
+    assert table.station.tolist() == [literal] * 8
+    assert table.attrs['geocsv'].line_numbers[1] == (13 if '\n' in literal else 12)
 
 
 @pytest.mark.parametrize('field,value', [
@@ -72,15 +77,15 @@ def test_literal_strings_and_csv_escaping(literal):
     (12, '91'), (13, '-181'), (12, 'nan'), (12, 'inf'), (12, '1e999'),
     (12, '1e-999'), (12, ' 1'), (18, '0'), (7, 'M'), (0, 'unknown'),
 ])
-def test_invalid_recording_row(field, value):
+def test_invalid_waveform_record(field, value):
     with pytest.raises(geocsv.GeoCSVError):
-        geocsv.read(payload(rows=lambda records: records[4].__setitem__(field, value)))
+        geocsv.read(payload(edit_records=lambda records: records[4].__setitem__(field, value)))
 
 
 @pytest.mark.parametrize('stamp', ['2026-01-01T12:00:00Z', '2026-01-01T12:00:00.000Z', '2026-01-01T12:00:00.0000000Z', '2026-01-01T12:00:00.000000', '2026-01-01T12:00:00.000000+00:00', '2026-02-30T12:00:00.000000Z', '2026-01-01T12:00:60.000000Z', '2026-01-01T24:00:00.000000Z'])
 def test_invalid_time_spelling(stamp):
     with pytest.raises(geocsv.GeoCSVError):
-        geocsv.read(payload(rows=lambda records: records[1].__setitem__(1, stamp)))
+        geocsv.read(payload(edit_records=lambda records: records[1].__setitem__(1, stamp)))
 
 
 @pytest.mark.parametrize('key', ['schema', 'dataset', 'created', 'delimiter', 'lineterminator', 'field_type', 'field_unit'])
@@ -104,16 +109,16 @@ def test_unsupported_field_declarations(extra):
 def test_descriptive_comments_and_absence():
     def edit(headers):
         return [line for line in headers if not line.startswith(('# description:', '# producer:'))] + ['#opaque: untouched\n', '#opaque: repeated\n']
-    frame, = geocsv.read(payload(headers=edit))
-    assert [c.raw for c in frame.attrs['geocsv'].comments][-2:] == ['#opaque: untouched', '#opaque: repeated']
-    assert frame.attrs['geocsv'].field_long_names == {}
-    assert not any(c.key in {'description', 'producer'} for c in frame.attrs['geocsv'].comments)
+    table, = geocsv.read(payload(headers=edit))
+    assert [c.raw for c in table.attrs['geocsv'].comments][-2:] == ['#opaque: untouched', '#opaque: repeated']
+    assert table.attrs['geocsv'].field_long_names == {}
+    assert not any(c.key in {'description', 'producer'} for c in table.attrs['geocsv'].comments)
 
 
 @pytest.mark.parametrize('field', [3, 4])
 def test_mixed_file_identity_rejected(field):
     with pytest.raises(geocsv.GeoCSVError, match='mixed'):
-        geocsv.read(payload(rows=lambda rows: rows[1].__setitem__(field, 'other')))
+        geocsv.read(payload(edit_records=lambda records: records[1].__setitem__(field, 'other')))
 
 
 @pytest.mark.parametrize('mutation', [lambda b: b + b'\n', lambda b: b + b'#comment\n', lambda b: b + b'#dataset: GeoCSV\n', lambda b: b[:-1], lambda b: b.replace(b'waveform,', b'unknown,'), lambda b: b.replace(b'type,measured_time', b'type,start_time'), lambda b: b.replace(b',seconds,seconds,unitless\n', b',seconds,meters,unitless\n')])
@@ -122,19 +127,20 @@ def test_invalid_structure(mutation):
         geocsv.read(mutation(payload()))
 
 
-@pytest.mark.parametrize('mutation', [lambda rows: rows[1].append(''), lambda rows: rows[1].pop(), lambda rows: rows[0].append('extra'), lambda rows: rows[0].reverse()])
+@pytest.mark.parametrize('mutation', [lambda records: records[1].append(''), lambda records: records[1].pop(), lambda records: records[0].append('extra'), lambda records: records[0].reverse()])
 def test_exact_width_and_column_order(mutation):
     with pytest.raises(geocsv.GeoCSVError):
-        geocsv.read(payload(rows=mutation))
+        geocsv.read(payload(edit_records=mutation))
 
 
-def test_equal_times_empty_optional_crlf_and_terminated_records():
-    content = payload(rows=lambda rows: rows[2].__setitem__(1, rows[1][1]))
+def test_crlf_preserves_equal_times_and_quoted_empty_cells():
+    content = payload(edit_records=lambda records: records[2].__setitem__(1, records[1][1]))
     content = content.replace(b',,,,\n', b',,,,""\n').replace(b'\n', b'\r\n')
-    frame, = geocsv.read(content)
-    assert frame.measured_time.loc[0] == frame.measured_time.loc[1]
-    assert frame.index.tolist() == list(range(8))
-    assert pd.isna(frame.time_correction_applied.loc[0])
+    assert content.count(b',,,,""\r\n') == 2
+    table, = geocsv.read(content)
+    assert table.measured_time.loc[0] == table.measured_time.loc[1]
+    assert table.index.tolist() == list(range(8))
+    assert table.loc[[2, 4], 'source_filename'].isna().all()
 
 
 @pytest.mark.parametrize('record', [b'"broken\n', b'not"quoted\n', b'"closed" padding\n'])
@@ -145,19 +151,19 @@ def test_malformed_quotes(record):
 
 
 def test_signed_gauge_measurement_is_preserved_without_changing_depth_rules():
-    frame, = geocsv.read(payload(rows=lambda rows: rows[2].__setitem__(14, '-1')))
-    assert frame.loc[1, 'measured_pressure'] == -1
+    table, = geocsv.read(payload(edit_records=lambda records: records[2].__setitem__(14, '-1')))
+    assert table.loc[1, 'measured_pressure'] == -1
     with pytest.raises(geocsv.GeoCSVError):
-        geocsv.read(payload(rows=lambda rows: rows[3].__setitem__(15, '-1')))
+        geocsv.read(payload(edit_records=lambda records: records[3].__setitem__(15, '-1')))
 
 
 @pytest.mark.parametrize('year', ['0001', '9999'])
 def test_valid_gregorian_epochs_outside_nanosecond_storage_range(year):
     stamp = f'{year}-01-01T12:00:00.123456Z'
-    frame, = geocsv.read(payload(rows=lambda rows: [row.__setitem__(1 if row[1] else 2, stamp) for row in rows[1:]]))
-    assert str(frame.measured_time.dtype) == 'datetime64[us, UTC]'
-    assert frame.measured_time.iloc[0].year == int(year)
-    assert frame.measured_time.iloc[0].microsecond == 123456
+    table, = geocsv.read(payload(edit_records=lambda records: [record.__setitem__(1 if record[1] else 2, stamp) for record in records[1:]]))
+    assert str(table.measured_time.dtype) == 'datetime64[us, UTC]'
+    assert table.measured_time.iloc[0].year == int(year)
+    assert table.measured_time.iloc[0].microsecond == 123456
 
 
 @pytest.mark.parametrize('declaration', [b'unknown schema', b'MERMAID GeoCSV v1.0.0-rc2'])
@@ -169,21 +175,154 @@ def test_unsupported_schema_declaration_rejected(declaration):
 def test_header_padding_is_normalized_without_trimming_data_or_raw_comments():
     def padded(headers):
         return [('#\t ' + line[2:].replace(': ', ' \t:  ', 1).rstrip('\n') + ' \t\n') for line in headers]
-    frame, = geocsv.read(payload(headers=padded))
-    metadata = frame.attrs['geocsv']
+    table, = geocsv.read(payload(headers=padded))
+    metadata = table.attrs['geocsv']
     assert metadata.comments[0].key == 'dataset'
     assert metadata.comments[0].value == 'GeoCSV 2.0'
     assert metadata.comments[0].raw.startswith('#\t dataset \t:')
     assert metadata.comments[0].raw.endswith(' \t')
-    assert frame.location.loc[3] == '  '
-    assert frame.location.loc[7] == '01'
+    assert table.location.loc[3] == '  '
+    assert table.location.loc[7] == '01'
 
 
 def test_field_list_padding_and_unquoted_delimiter():
     content = payload().replace(b'# field_type: ', b'#field_type :  ').replace(b'string,datetime', b' string , datetime ')
-    frame, = geocsv.read(content)
-    assert frame.attrs['geocsv'].field_types['measured_time'] == 'datetime'
+    table, = geocsv.read(content)
+    assert table.attrs['geocsv'].field_types['measured_time'] == 'datetime'
     with pytest.raises(geocsv.GeoCSVError, match='delimiter'):
         geocsv.read(content.replace(b'# delimiter: ,', b"# delimiter: ','"))
     with pytest.raises(geocsv.GeoCSVError, match='lineterminator'):
         geocsv.read(content.replace(b'# lineterminator: \\n', b"# lineterminator: '\\n'"))
+
+
+def test_read_producer_fixtures_preserves_provenance_and_dtypes():
+    manifest = json.loads((PRODUCER_FIXTURES / "manifest.json").read_text())
+    for entry in manifest["files"]:
+        path = PRODUCER_FIXTURES / entry["path"]
+        content = path.read_bytes()
+        assert len(content) == entry["size_bytes"]
+        assert hashlib.sha256(content).hexdigest() == entry["sha256"]
+        table, = geocsv.read(path)
+        metadata = table.attrs["geocsv"]
+        assert metadata.schema_version == "1.0.0-rc3"
+        assert metadata.created == manifest["created"]
+        assert table.index.equals(pd.RangeIndex(len(table), name="source_index"))
+        for name in ("measured_time", "derived_time"):
+            assert str(table[name].dtype) == "datetime64[ns, UTC]"
+            assert set(metadata.datetime_resolution_ns[name]) == set(table.index[table[name].notna()])
+        assert str(table["sample_count"].dtype) == "Int64"
+        assert str(table["measured_pressure"].dtype) == "Float64"
+        assert str(table["measured_hdop"].dtype) == "Float64"
+        assert str(table["measured_vdop"].dtype) == "Float64"
+        assert str(table["source_filename"].dtype) == "string"
+        assert metadata.field_units["estimated_pressure"] == "mbar"
+        waveforms = table.loc[table["type"].eq("waveform")]
+        assert "00" in set(waveforms.location)
+        assert waveforms.measured_time.isna().all()
+        assert waveforms.time_correction_applied.notna().all()
+    table, = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
+    assert set(table["type"]) == {"gps", "pressure", "downcrossing", "upcrossing", "waveform"}
+    assert table.loc[table["type"].eq("pressure"), "estimated_latitude"].notna().any()
+    log_fixes = table.loc[table["type"].eq("gps") & table.source_filename.str.endswith(".LOG")]
+    assert log_fixes.measured_hdop.notna().any()
+    assert log_fixes.measured_vdop.notna().any()
+    assert log_fixes.clock_offset.isna().all()
+    mer_fixes = table.loc[table["type"].eq("gps") & table.source_filename.str.endswith(".MER")]
+    assert mer_fixes.clock_offset.notna().any()
+    assert mer_fixes[["measured_hdop", "measured_vdop"]].isna().all().all()
+
+
+def test_acquisition_board_reset_preserves_reported_offset():
+    entry = json.loads((PRODUCER_FIXTURES / "manifest.json").read_text())["measurement_example"]
+    content = (PRODUCER_FIXTURES / entry["path"]).read_bytes()
+    assert len(content) == entry["size_bytes"]
+    assert hashlib.sha256(content).hexdigest() == entry["sha256"]
+    table, = geocsv.read(content)
+    reset = table.loc[4]
+    assert reset.source_filename == "06_5CD0F390.MER"
+    assert reset.measured_time == pd.Timestamp("2019-05-07T02:54:46Z")
+    assert reset.clock_offset == -1555980026.031464
+    assert pd.isna(reset.measured_hdop) and pd.isna(reset.measured_vdop)
+    fix = table.loc[5]
+    assert fix.source_filename == "06_5CC8F282.LOG"
+    assert fix.measured_hdop == 0.53 and fix.measured_vdop == 0.92
+    assert pd.isna(fix.clock_offset)
+    assert table.loc[6, "clock_offset"] == 0
+
+
+@pytest.mark.parametrize("kind,changes,message", [
+    ("downcrossing", {"time_correction_applied": "0"}, "inapplicable to downcrossing"),
+    ("pressure", {"estimated_latitude": "10", "estimated_longitude": ""}, "occur together"),
+    ("pressure", {"derived_time": "2018-07-01T00:00:00.000000Z"}, "inapplicable to pressure"),
+    ("waveform", {"sample_count": "0"}, "must be positive"),
+    ("gps", {"measured_latitude": "91"}, "outside"),
+    ("gps", {"source_filename": ""}, "missing required source_filename"),
+    ("pressure", {"source_filename": ""}, "missing required source_filename"),
+    ("waveform", {"source_filename": ""}, "missing required source_filename"),
+    ("upcrossing", {"source_filename": "example.LOG"}, "inapplicable to upcrossing"),
+    ("waveform", {"measured_hdop": "1"}, "inapplicable to waveform"),
+    ("gps", {"source_filename": "example.MER", "measured_vdop": "1"}, "inapplicable"),
+    ("gps", {"source_filename": "example.LOG", "clock_offset": "0"}, "inapplicable"),
+    ("pressure", {"source_filename": "dir/example.LOG"}, "invalid source_filename"),
+])
+def test_read_rejects_inapplicable_or_invalid_fields(kind, changes, message):
+    lines = (PRODUCER_FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)
+    header = next(i for i, line in enumerate(lines) if not line.startswith("#"))
+    fields = next(csv.reader([lines[header]]))
+    record = next(item for item in csv.DictReader(lines[header:]) if item["type"] == kind)
+    record.update(changes)
+    contents = io.StringIO(newline="")
+    contents.writelines(lines[:header + 1])
+    csv.DictWriter(contents, fields, lineterminator="\n").writerow(record)
+    with pytest.raises(geocsv.GeoCSVError, match=message):
+        geocsv.read(contents.getvalue().encode())
+
+
+def test_complete_specification_example_matches_fixture():
+    example = re.findall(r'```csv\n(.*?)```', (ROOT / 'reference/format-spec.md').read_text(), re.S)[-1]
+    assert example.encode() == FIXTURE.read_bytes()
+    table, = geocsv.read(example.encode())
+    assert set(table['type']) == {'gps', 'pressure', 'downcrossing', 'upcrossing', 'waveform'}
+
+
+def test_six_digit_timestamp_resolution_and_metadata_immutability():
+    table, = geocsv.read(FIXTURE.with_name('synthetic.csv'))
+    resolution = table.attrs['geocsv'].datetime_resolution_ns['derived_time']
+    assert resolution[1] == 1000
+    assert resolution[2] == 1000  # Every source timestamp has six digits.
+    assert table.loc[1, 'derived_time'].value == 1735689600123456000
+    with pytest.raises(TypeError):
+        resolution[1] = 1000
+
+
+def test_byte_input_uses_same_parser_and_no_invented_provenance():
+    content = FIXTURE.with_name('typed.csv').read_bytes()
+    table, = geocsv.read(content, datetime_timezone="UTC")
+    assert table.attrs["geocsv"].source_path is None
+    assert table.attrs["geocsv"].download is None
+    assert str(table["derived_time"].dtype).endswith(", UTC]")
+    with pytest.raises(geocsv.GeoCSVError, match="<memory>:.*invalid UTF-8"):
+        geocsv.read(b"# MERMAID GeoCSV schema: 1.0.0\n#opaque: \xff\n")
+    with pytest.raises(geocsv.GeoCSVError, match="LF or CRLF"):
+        geocsv.read(FIXTURE.with_name('typed.csv').read_bytes()[:-1])
+    with pytest.raises(TypeError, match="GeoCSVFetchResult"):
+        geocsv.read([FIXTURE.with_name('typed.csv')])
+
+
+def test_saved_result_is_reverified_when_read(collection):
+    result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+    result.path.write_bytes(b"modified after fetch\n")
+    with pytest.raises(geocsv.GeoCSVFetchError, match="byte count"):
+        geocsv.read(result)
+
+
+def test_fetched_parser_error_identifies_url(collection):
+    path = collection.directory / "P0006.csv"
+    content = FIXTURE.with_name('typed.csv').read_bytes()[:-1]
+    path.write_bytes(content)
+    collection.manifest["files"][0].update(size_bytes=len(content),
+                                           sha256=hashlib.sha256(content).hexdigest())
+    collection.manifest_path.write_text(json.dumps(collection.manifest), encoding="utf-8")
+    results = geocsv.fetch("P0006", base_url=collection.url, output_dir=None)
+    with pytest.raises(geocsv.GeoCSVError, match=r"http://.*P0006\.csv:.*LF or CRLF"):
+        geocsv.read(results)

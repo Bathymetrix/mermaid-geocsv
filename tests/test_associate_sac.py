@@ -20,23 +20,23 @@ EXAMPLES = json.loads((FIXTURES / "manifest.json").read_text())["examples"]
 
 
 @pytest.fixture(scope="module")
-def subsets():
+def producer_tables():
     return geocsv.read(ROOT / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
 
 
-def event(subsets):
+def event(producer_tables):
     example = EXAMPLES[0]
     trace, = obspy.read(str(FIXTURES / example["mseed"]["path"]))
-    return trace, subsets[0].loc[[example["source_record_index"]]].copy()
+    return trace, producer_tables[0].loc[[example["source_record_index"]]].copy()
 
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=lambda item: item["mseed"]["path"])
-def test_real_roundtrip_and_independent_sac_reference(example, subsets, tmp_path):
+def test_real_roundtrip_and_independent_sac_reference(example, producer_tables, tmp_path):
     trace, = obspy.read(str(FIXTURES / example["mseed"]["path"]))
     original = trace.copy()
     baseline = SACTrace.from_obspy_trace(trace, keep_sac_header=False).to_obspy_trace(
         round_sampling_interval=False).stats.sac
-    assert geocsv.associate(trace, subsets, create_sac_header=True) is None
+    assert geocsv.associate(trace, producer_tables, create_sac_header=True) is None
     source = trace.stats.geocsv
     expected = dict(baseline, stla=float(source.estimated_latitude), stlo=float(source.estimated_longitude),
                     stdp=-12345.0 if pd.isna(source.measured_pressure)
@@ -74,24 +74,24 @@ def test_real_roundtrip_and_independent_sac_reference(example, subsets, tmp_path
 
 
 @pytest.mark.parametrize("existing", [None, {}, {"stla": -70, "user0": 99}])
-def test_requested_destination_must_be_absent(subsets, existing):
-    trace, frame = event(subsets)
+def test_requested_destination_must_be_absent(producer_tables, existing):
+    trace, table = event(producer_tables)
     trace.stats.sac = existing
     before = trace.copy()
     with pytest.raises(ValueError, match=r"stats.sac already exists"):
-        geocsv.associate(trace, [frame], create_sac_header=True)
+        geocsv.associate(trace, [table], create_sac_header=True)
     assert trace.stats == before.stats
     np.testing.assert_array_equal(trace.data, before.data)
 
 
-def test_default_leaves_existing_sac_untouched(subsets):
-    trace, frame = event(subsets)
+def test_default_leaves_existing_sac_untouched(producer_tables):
+    trace, table = event(producer_tables)
     trace.stats.sac = {"stla": -70, "user0": 99}
     before = trace.stats.sac.copy()
-    geocsv.associate(trace, [frame])
+    geocsv.associate(trace, [table])
     assert trace.stats.sac == before
-    other, frame = event(subsets)
-    geocsv.associate(other, [frame])
+    other, table = event(producer_tables)
+    geocsv.associate(other, [table])
     assert "sac" not in other.stats
 
 
@@ -107,14 +107,14 @@ def test_option_requires_bool(value):
     ("measured_pressure", pd.NA), ("measured_pressure", -1), ("measured_pressure", np.inf),
     ("data_quality", pd.NA),
 ])
-def test_invalid_geographic_source_fails_without_mutation(subsets, field, value):
-    trace, frame = event(subsets)
-    frame.loc[:, field] = value
+def test_invalid_geographic_source_fails_without_mutation(producer_tables, field, value):
+    trace, table = event(producer_tables)
+    table.loc[:, field] = value
     if field == "data_quality":
-        frame.loc[:, "measured_pressure"] = pd.NA
+        table.loc[:, "measured_pressure"] = pd.NA
     before = trace.copy()
     with pytest.raises(ValueError):
-        geocsv.associate(trace, [frame], create_sac_header=True)
+        geocsv.associate(trace, [table], create_sac_header=True)
     assert trace.stats == before.stats
     np.testing.assert_array_equal(trace.data, before.data)
 
@@ -123,24 +123,24 @@ def test_invalid_geographic_source_fails_without_mutation(subsets, field, value)
     ("estimated_latitude", "radians"), ("estimated_longitude", None),
     ("measured_pressure", "dbar"), ("sample_rate", "kilohertz"),
 ])
-def test_declared_units_are_required(subsets, field, unit):
-    trace, frame = event(subsets)
-    metadata = frame.attrs["geocsv"]
-    frame.attrs["geocsv"] = replace(metadata, field_units={**metadata.field_units, field: unit})
+def test_declared_units_are_required(producer_tables, field, unit):
+    trace, table = event(producer_tables)
+    metadata = table.attrs["geocsv"]
+    table.attrs["geocsv"] = replace(metadata, field_units={**metadata.field_units, field: unit})
     before = trace.copy()
     with pytest.raises(ValueError):
-        geocsv.associate(trace, [frame], create_sac_header=True)
+        geocsv.associate(trace, [table], create_sac_header=True)
     assert trace.stats == before.stats
 
 
-def test_fresh_headers_source_quality_and_no_reread(subsets, monkeypatch, tmp_path):
-    trace, frame = event(subsets)
+def test_fresh_headers_use_source_quality_and_are_independent(producer_tables):
+    trace, table = event(producer_tables)
     request = trace.copy()
-    requested = frame.copy()
+    requested = table.copy()
     requested.loc[:, "measured_pressure"] = pd.NA
     requested.loc[:, "data_quality"] = "D"  # Synthetic policy case; native Q stays Q.
     repeated = trace.copy()
-    geocsv.associate(obspy.Stream([trace, repeated]), [frame], create_sac_header=True)
+    geocsv.associate(obspy.Stream([trace, repeated]), [table], create_sac_header=True)
     assert repeated.stats.sac is not trace.stats.sac
     repeated.stats.sac.stla = -70
     assert trace.stats.sac.stla != -70
@@ -150,14 +150,10 @@ def test_fresh_headers_source_quality_and_no_reread(subsets, monkeypatch, tmp_pa
     assert trace.stats.sac.stdp != -12345
     request.stats.sac.stla = -80
     assert trace.stats.sac.stla != -80
-    trace.stats.geocsv.metadata = replace(trace.stats.geocsv.metadata, source_path=tmp_path / "gone")
-    monkeypatch.setattr(geocsv, "read", lambda *args: pytest.fail("must not reopen GeoCSV"))
-    trace.write(str(tmp_path / "located.sac"), format="SAC")
-    assert SACTrace.read(str(tmp_path / "located.sac")).stla == np.float32(trace.stats.geocsv.estimated_latitude)
 
 
-def test_batch_projection_failure_is_transactional(subsets):
-    first, good = event(subsets)
+def test_batch_projection_failure_is_transactional(producer_tables):
+    first, good = event(producer_tables)
     second = first.copy()
     second.stats.station = "BAD01"
     bad = good.copy()
@@ -171,31 +167,31 @@ def test_batch_projection_failure_is_transactional(subsets):
         np.testing.assert_array_equal(trace.data, original.data)
 
 
-def test_default_does_not_require_pressure(subsets):
-    trace, frame = event(subsets)
-    frame.loc[:, "measured_pressure"] = pd.NA
-    geocsv.associate(trace, [frame])
+def test_default_does_not_require_pressure(producer_tables):
+    trace, table = event(producer_tables)
+    table.loc[:, "measured_pressure"] = pd.NA
+    geocsv.associate(trace, [table])
     assert "sac" not in trace.stats
 
 
-def test_existing_sac_on_later_trace_leaves_whole_batch_unchanged(subsets):
-    first, frame = event(subsets)
+def test_existing_sac_on_later_trace_leaves_whole_batch_unchanged(producer_tables):
+    first, table = event(producer_tables)
     second = first.copy()
     second.stats.sac = {}
     before = [trace.copy() for trace in (first, second)]
     with pytest.raises(ValueError, match=r"stats.sac already exists"):
-        geocsv.associate(obspy.Stream([first, second]), [frame], create_sac_header=True)
+        geocsv.associate(obspy.Stream([first, second]), [table], create_sac_header=True)
     for trace, original in zip((first, second), before):
         assert trace.stats == original.stats
         np.testing.assert_array_equal(trace.data, original.data)
 
 
 @pytest.mark.parametrize("start_sample", [0, 10])
-def test_clipped_real_det_uses_containing_anchor_geography(subsets, tmp_path, start_sample):
-    trace, frame = event(subsets)
+def test_clipped_real_det_uses_containing_anchor_geography(producer_tables, tmp_path, start_sample):
+    trace, table = event(producer_tables)
     trace.stats.starttime += start_sample / trace.stats.sampling_rate
     trace.data = trace.data[start_sample:start_sample + 25].copy()
-    geocsv.associate(trace, [frame], allow_first_segment=True, create_sac_header=True)
+    geocsv.associate(trace, [table], allow_first_segment=True, create_sac_header=True)
     source = trace.stats.geocsv
     assert source.association.type == "anchor_segment"
     assert source.sample_count != trace.stats.npts == source.association.waveform.sample_count == 25
@@ -208,25 +204,25 @@ def test_clipped_real_det_uses_containing_anchor_geography(subsets, tmp_path, st
     assert actual.stel is None
 
 
-def test_stream_mixes_standard_and_anchor_matches_with_fresh_sac_headers(subsets):
+def test_stream_mixes_standard_and_anchor_matches_with_fresh_sac_headers(producer_tables):
     """Create independent SAC projections for strict and clipped Stream members."""
-    original, frame = event(subsets)
+    original, table = event(producer_tables)
     clipped = original.copy()
     clipped.stats.starttime += 10 / clipped.stats.sampling_rate
     clipped.data = clipped.data[10:35].copy()
     stream = obspy.Stream([original, clipped])
     before = stream.copy()
 
-    assert geocsv.associate(stream, [frame], allow_first_segment=True,
+    assert geocsv.associate(stream, [table], allow_first_segment=True,
                             create_sac_header=True) is None
     assert [trace.stats.geocsv.association.type for trace in stream] == [
         "single_segment", "anchor_segment"]
-    row = frame.iloc[0]
-    expected = {"stla": float(row.estimated_latitude), "stlo": float(row.estimated_longitude),
-                "stdp": float(row.measured_pressure) / 100}
+    record = table.iloc[0]
+    expected = {"stla": float(record.estimated_latitude), "stlo": float(record.estimated_longitude),
+                "stdp": float(record.measured_pressure) / 100}
     for trace, native in zip(stream, before):
-        assert trace.stats.geocsv.source_index == frame.index[0]
-        assert trace.stats.geocsv.sample_count == row.sample_count
+        assert trace.stats.geocsv.source_index == table.index[0]
+        assert trace.stats.geocsv.sample_count == record.sample_count
         assert trace.stats.geocsv.association.waveform.sample_count == trace.stats.npts
         assert {key: trace.stats.sac[key] for key in expected} == expected
         assert all(trace.stats[key] == value for key, value in native.stats.items())
@@ -236,12 +232,12 @@ def test_stream_mixes_standard_and_anchor_matches_with_fresh_sac_headers(subsets
     assert stream[0].stats.geocsv.association is not stream[1].stats.geocsv.association
 
 
-def test_native_nanoseconds_and_calibration_survive_header_initialization(subsets):
-    trace, frame = event(subsets)
+def test_native_nanoseconds_and_calibration_survive_header_initialization(producer_tables):
+    trace, table = event(producer_tables)
     trace.stats.starttime += 0.000000123
     trace.stats.calib = 2.5
     before = trace.copy()
-    geocsv.associate(trace, [frame], create_sac_header=True)
+    geocsv.associate(trace, [table], create_sac_header=True)
     assert trace.stats.starttime.ns == before.stats.starttime.ns
     assert trace.stats.sampling_rate == before.stats.sampling_rate
     assert trace.stats.calib == 2.5

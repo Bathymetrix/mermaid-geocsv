@@ -3,12 +3,9 @@
 from copy import deepcopy
 from dataclasses import FrozenInstanceError
 import hashlib
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import shutil
-from threading import Thread
-from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -16,66 +13,7 @@ import pytest
 from mermaid import geocsv
 
 
-FIXTURES = Path(__file__).parent / "fixtures"
 REAL_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc3"
-
-
-@pytest.fixture
-def collection(tmp_path):
-    root = tmp_path / "server"
-    directory = root / "releases" / "test-001"
-    directory.mkdir(parents=True)
-    entries = []
-    # Two producer instrument subsets plus an invented single-table file.
-    # Keep the small synthetic entry second for the partial-batch failure test.
-    for instrument, source in [("P0006", REAL_FIXTURES / "P0006.csv"),
-                               ("P_TEST", FIXTURES / "schema-1.0.0-rc3/typed.csv"),
-                               ("P0045", REAL_FIXTURES / "P0045.csv")]:
-        destination = directory / f"{instrument}.csv"
-        shutil.copyfile(source, destination)
-        content = destination.read_bytes()
-        entries.append({
-            "instrument_id": instrument, "filename": destination.name,
-            "size_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
-            "provenance": {"source_path": str(source),
-                           "notes": "Package-local test fixture"},
-        })
-    manifest = {"release_id": "test-001", "testing_only": True,
-                "created_utc": "2026-10-20T00:00:00Z",
-                "description": "Local download tests", "files": entries}
-    manifest_path = directory / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    latest = {"release_id": "test-001", "testing_only": True,
-              "manifest": "releases/test-001/manifest.json"}
-    (root / "latest.json").write_text(json.dumps(latest), encoding="utf-8")
-    requests = []
-
-    class Handler(SimpleHTTPRequestHandler):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, directory=str(root), **kwargs)
-
-        def do_GET(self):
-            requests.append(self.path)
-            super().do_GET()
-
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-    thread.start()
-    client = tmp_path / "client"
-    client.mkdir()
-    try:
-        yield SimpleNamespace(
-            root=root, directory=directory, manifest=manifest,
-            manifest_path=manifest_path, requests=requests, client=client,
-            url=f"http://127.0.0.1:{server.server_port}/",
-        )
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
 
 
 def update_manifest(collection):
@@ -123,8 +61,8 @@ def test_timestamp_release_identity_urls_and_storage(collection, release, memory
         assert ":" not in result.path.parent.name
         assert result.path.read_bytes() == (directory / "P0006.csv").read_bytes()
         assert (result.path.parent / "manifest.json").read_bytes() == result.provenance.manifest
-    frame, = geocsv.read(result)
-    assert frame.attrs["geocsv"].download.release_id == release
+    table, = geocsv.read(result)
+    assert table.attrs["geocsv"].download.release_id == release
 
 
 @pytest.mark.parametrize("release", [
@@ -174,21 +112,21 @@ def test_memory_all_real_fixture_and_metadata(collection, monkeypatch):
     assert first.provenance.testing_only is True
     assert first.provenance.release_id == "test-001"
     assert "manual_edits" not in json.loads(first.provenance.manifest)["files"][0]["provenance"]
-    frames = geocsv.read(results)
-    assert len(frames) == 3
+    tables = geocsv.read(results)
+    assert len(tables) == 3
     assert results[2].content == (REAL_FIXTURES / "P0045.csv").read_bytes()
-    assert frames[2]["station"].eq("P0045").all()
-    assert frames[2].index.equals(pd.RangeIndex(len(frames[2]), name="source_index"))
-    assert frames[2]["sample_count"].dtype == pd.Int64Dtype()
-    assert frames[2].attrs["geocsv"].download is results[2].provenance
-    frame = frames[0]
-    assert len(frame) == 300
-    assert frame.index.equals(pd.RangeIndex(300, name="source_index"))
-    assert frame["sample_count"].dtype == pd.Int64Dtype()
-    assert frame["estimated_latitude"].dtype == pd.Float64Dtype()
-    assert frame["station"].dtype == pd.StringDtype()
-    assert frame["measured_time"].iloc[0].tzinfo is not None
-    metadata = frame.attrs["geocsv"]
+    assert tables[2]["station"].eq("P0045").all()
+    assert tables[2].index.equals(pd.RangeIndex(len(tables[2]), name="source_index"))
+    assert tables[2]["sample_count"].dtype == pd.Int64Dtype()
+    assert tables[2].attrs["geocsv"].download is results[2].provenance
+    table = tables[0]
+    assert len(table) == 300
+    assert table.index.equals(pd.RangeIndex(300, name="source_index"))
+    assert table["sample_count"].dtype == pd.Int64Dtype()
+    assert table["estimated_latitude"].dtype == pd.Float64Dtype()
+    assert table["station"].dtype == pd.StringDtype()
+    assert table["measured_time"].iloc[0].tzinfo is not None
+    metadata = table.attrs["geocsv"]
     assert metadata.source_path is None
     assert metadata.download is first.provenance
     assert metadata.download.url == collection.url + "releases/test-001/P0006.csv"
@@ -198,9 +136,9 @@ def test_memory_all_real_fixture_and_metadata(collection, monkeypatch):
     with pytest.raises(FrozenInstanceError):
         metadata.download.release_id = "changed"
     expected, = geocsv.read(REAL_FIXTURES / "P0006.csv")
-    pd.testing.assert_frame_equal(frame, expected)
-    assert frames[1].index.tolist() == [0, 1]
-    assert frames[1].attrs["geocsv"].download is results[1].provenance
+    pd.testing.assert_frame_equal(table, expected)
+    assert tables[1].index.tolist() == [0, 1]
+    assert tables[1].attrs["geocsv"].download is results[1].provenance
     assert collection.requests.count("/latest.json") == 1
     assert collection.requests.count("/releases/test-001/manifest.json") == 1
 
@@ -212,9 +150,9 @@ def test_default_local_output_and_reuse(collection, monkeypatch):
     assert first.content is None
     assert first.path.read_bytes() == (REAL_FIXTURES / "P0006.csv").read_bytes()
     assert (first.path.parent / "manifest.json").read_bytes() == first.provenance.manifest
-    frame, = geocsv.read(first)
-    assert frame.attrs["geocsv"].source_path == first.path
-    assert frame.attrs["geocsv"].download is first.provenance
+    table, = geocsv.read(first)
+    assert table.attrs["geocsv"].source_path == first.path
+    assert table.attrs["geocsv"].download is first.provenance
     local, = geocsv.read(first.path)
     assert local.attrs["geocsv"].download is None
     collection.requests.clear()
@@ -230,11 +168,11 @@ def test_selected_order_and_explicit_release_bypass_latest(collection):
     assert [result.provenance.instrument_id for result in results] == ["P0045", "P0006"]
     assert results[0].path.parent == collection.client / "downloads/test-001"
     assert "/latest.json" not in collection.requests
-    frames = geocsv.read(results)
-    assert frames[0]["station"].eq("P0045").all()
-    assert frames[1]["station"].eq("P0006").all()
-    assert frames[0].attrs["geocsv"].download is results[0].provenance
-    assert frames[1].attrs["geocsv"].download is results[1].provenance
+    tables = geocsv.read(results)
+    assert tables[0]["station"].eq("P0045").all()
+    assert tables[1]["station"].eq("P0006").all()
+    assert tables[0].attrs["geocsv"].download is results[0].provenance
+    assert tables[1].attrs["geocsv"].download is results[1].provenance
     assert "/releases/test-001/P_TEST.csv" not in collection.requests
 
 
@@ -287,13 +225,6 @@ def test_conflicting_output_is_not_overwritten(collection, target):
     assert path.read_bytes() == b"existing user content"
 
 
-def test_saved_result_is_reverified_when_read(collection):
-    result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
-    result.path.write_bytes(b"modified after fetch\n")
-    with pytest.raises(geocsv.GeoCSVFetchError, match="byte count"):
-        geocsv.read(result)
-
-
 def test_release_directories_remain_distinct(collection):
     first, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
     second_directory = collection.root / "releases/test-002"
@@ -307,28 +238,6 @@ def test_release_directories_remain_distinct(collection):
     assert second.path.parent.name == "test-002"
     assert first.path.read_bytes() == second.path.read_bytes()
     assert first.provenance.release_id != second.provenance.release_id
-
-
-def test_memory_result_associates_without_losing_download_provenance(collection):
-    obspy = pytest.importorskip("obspy")
-    import numpy as np
-
-    content = (FIXTURES / "schema-1.0.0-rc3/synthetic.csv").read_bytes()
-    (collection.directory / "P0006.csv").write_bytes(content)
-    collection.manifest["files"][0].update(size_bytes=len(content),
-                                           sha256=hashlib.sha256(content).hexdigest())
-    update_manifest(collection)
-    results = geocsv.fetch("P0006", base_url=collection.url, output_dir=None)
-    trace = obspy.Trace(np.arange(4, dtype=np.float32), header={
-        "network": "MH", "station": "SYN01", "location": "00", "channel": "BDH",
-        "sampling_rate": 20,
-        "starttime": obspy.UTCDateTime(ns=pd.Timestamp("2025-01-01T00:00:00.123456789Z").value),
-    })
-    geocsv.associate(trace, geocsv.read(results))
-    assert trace.stats.geocsv.metadata.source_path is None
-    assert trace.stats.geocsv.metadata.download is results[0].provenance
-    assert trace.stats.coordinates.latitude == 10
-    assert trace.stats.geocsv.source_index == 1
 
 
 @pytest.mark.parametrize("change,match", [
@@ -369,62 +278,3 @@ def test_invalid_arguments_do_not_request(collection, kwargs):
     with pytest.raises(ValueError):
         geocsv.fetch(**arguments)
     assert collection.requests == []
-
-
-def test_byte_input_uses_same_parser_and_no_invented_provenance():
-    content = (FIXTURES / "schema-1.0.0-rc3/typed.csv").read_bytes()
-    frame, = geocsv.read(content, datetime_timezone="UTC")
-    assert frame.attrs["geocsv"].source_path is None
-    assert frame.attrs["geocsv"].download is None
-    assert str(frame["derived_time"].dtype).endswith(", UTC]")
-    with pytest.raises(geocsv.GeoCSVError, match="<memory>:.*invalid UTF-8"):
-        geocsv.read(b"# MERMAID GeoCSV schema: 1.0.0\n#opaque: \xff\n")
-    with pytest.raises(geocsv.GeoCSVError, match="LF or CRLF"):
-        geocsv.read((FIXTURES / "schema-1.0.0-rc3/typed.csv").read_bytes()[:-1])
-    with pytest.raises(TypeError, match="GeoCSVFetchResult"):
-        geocsv.read([FIXTURES / "schema-1.0.0-rc3/typed.csv"])
-
-
-def test_fetched_parser_error_identifies_url(collection):
-    path = collection.directory / "P0006.csv"
-    content = (FIXTURES / "schema-1.0.0-rc3/typed.csv").read_bytes()[:-1]
-    path.write_bytes(content)
-    collection.manifest["files"][0].update(size_bytes=len(content),
-                                           sha256=hashlib.sha256(content).hexdigest())
-    update_manifest(collection)
-    results = geocsv.fetch("P0006", base_url=collection.url, output_dir=None)
-    with pytest.raises(geocsv.GeoCSVError, match=r"http://.*P0006\.csv:.*LF or CRLF"):
-        geocsv.read(results)
-
-
-@pytest.mark.parametrize('memory', [False, True])
-@pytest.mark.parametrize('clipped', [False, True])
-def test_real_download_read_associate_write_sac_pipeline(collection, memory, clipped):
-    obspy = pytest.importorskip('obspy')
-    import numpy as np
-    from obspy.io.sac import SACTrace
-
-    downloads = geocsv.fetch('P0045', base_url=collection.url,
-                             output_dir=None if memory else collection.client)
-    tables = geocsv.read(downloads)
-    directory = FIXTURES / 'association/P0045_20220115'
-    manifest = json.loads((directory / 'manifest.json').read_text())
-    item = manifest['selected'][0]
-    trace, = obspy.read(str(directory / item['mseed']['path']))
-    if clipped:
-        trace.stats.starttime += 10 / trace.stats.sampling_rate
-        trace.data = trace.data[10:110].copy()
-    geocsv.associate(trace, tables, time_tolerance=0.001, allow_first_segment=clipped,
-                     create_sac_header=True)
-    assert trace.stats.geocsv.metadata.download is downloads[0].provenance
-    assert trace.stats.geocsv.association.type == ('anchor_segment' if clipped else 'single_segment')
-    output = collection.client / 'located.sac'
-    trace.write(str(output), format="SAC")
-    actual = SACTrace.read(str(output))
-    reference = SACTrace.read(str(directory / item['sac']['path']))
-    assert actual.to_obspy_trace(round_sampling_interval=False).id == trace.id
-    assert actual.stla == np.float32(trace.stats.geocsv.estimated_latitude)
-    assert actual.stlo == np.float32(trace.stats.geocsv.estimated_longitude)
-    assert actual.stdp is reference.stdp is None  # REQ has no measured pressure.
-    expected = reference.data[10:110] if clipped else reference.data
-    np.testing.assert_array_equal(actual.data, expected)

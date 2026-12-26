@@ -59,7 +59,7 @@ observed sample equality, **not a general EarthScope overlap precedence rule**
 or evidence of which archive layer selected the values. The test preserves
 this evidence without inferring acquisition lineage from quality M.
 
-See [`tests/test_earthscope_response.py`](../../../test_earthscope_response.py),
+See [`tests/test_associate_real_waveforms.py`](../../../test_associate_real_waveforms.py),
 [open archive questions](../../../../notes/open-questions.md#association-scientific-questions), and
 [current coverage policy](../../../../reference/association-details.md#clipped-and-combined-windows).
 ObsPy source was inspected read-only at
