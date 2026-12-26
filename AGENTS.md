@@ -25,7 +25,7 @@ Never substitute a default value for missing, unknown, invalid, or unavailable
 source metadata anywhere in this repository. This applies to parsing,
 association, coordinate and SAC projections, and provenance. Optional values
 remain missing or absent as specified by the schema; missing required values
-raise. Never silently repair invalid values, fill from another record or trace,
+raise. Never silently repair invalid values, fill from another GeoCSV row or trace,
 or invent zero, an empty identity, a timestamp, or another assumed value.
 
 Preserve explicit source values, including zero and literal two-space Location.
@@ -43,7 +43,7 @@ supplies station depth in SAC `stdp`. Rc3 uses `measured_pressure` for depth,
 leaves coordinate elevation absent, and leaves SAC `stel` undefined.
 Optional SAC projections populate only
 `stla`, `stlo`, and `stdp`; never populate earthquake-source `ev*` headers.
-`waveform` records describe original waveform segments.
+GeoCSV `waveform` rows describe original waveform segments.
 
 Repository ethos: **simple rules, clear projections, and no surprise side effects**.
 Before changing association or describing ObsPy's main Stats attributes, consult
@@ -77,7 +77,7 @@ modify anything in that source tree without the user's express instruction.
 Document fixture provenance. Copy the paired waveform formats for each
 selected example. Use small, byte-preserving rc3 subsets for ordinary tests.
 Record the source hash and the mapping from subset indices to original
-source-record indices. Retain nearby candidates and measurement context.
+CSV data record indices. Retain nearby candidates and measurement context.
 Full-corpus validation belongs to the publisher and uses a separate source
 tree. Never modify protected originals or archived bytes.
 
@@ -89,11 +89,10 @@ them for context without modifying either the entries or their targets.
 ### Association Cardinality and Location Meaning
 
 Complete SNCL and time are always required. In the user's MERMAID construction,
-each original contiguous waveform segment has one GeoCSV waveform record.
-Multiple input traces may associate with the same GeoCSV record, including
-identical traces requested again in different MER files. Never consume or
-reserve a matched record exclusively for one trace. Multiple eligible records
-for one trace are an error.
+each original contiguous waveform segment has one GeoCSV `waveform` row.
+Multiple input traces may associate with the same row, including identical
+traces requested again in different MER files. Never reserve a matched row
+exclusively for one trace. Multiple eligible rows for one trace are an error.
 
 Known blank Location is exactly two literal ASCII spaces in the source and
 matches only waveform location `""`. Preserve those spaces in the DataFrame
@@ -114,7 +113,7 @@ segment's first sample, irrespective of when a repeat request was made.
 Do not average position over the waveform. Strict association requires original
 start/count agreement. With explicit `allow_first_segment=True`, a unique
 same-SNCL source interval must contain the downloaded waveform's first sample;
-never assume the nearest earlier record contains it. This supports starts and
+never assume the nearest earlier row contains it. This supports starts and
 ends inside source segments and longer combined windows. Source `SampleCount`
 remains necessary to establish intervals, but need not equal downloaded `npts`.
 Retain complete, gap-free source sample coverage after clipping ranges to the
@@ -122,11 +121,11 @@ waveform bounds and counting overlaps once. Retained boundary samples must
 have unique nearest-sample placement within half a waveform interval, independent
 of the absolute start/containment tolerance. Exact half-sample ties and drift
 beyond the placement allowance raise; counts have no tolerance. Multiple
-containing anchors raise, even when one would pass strict matching, with clear
-source record/physical line numbers and affected traces. Do not choose an
-anchor or fill headers automatically. Label standard matches
+containing anchors raise, even when one would pass strict matching. Report
+the affected traces, CSV data record indices, and physical line numbers.
+Do not choose an anchor or fill headers automatically. Label standard matches
 `stats.geocsv.association.type = "single_segment"`
-and fallback types `"anchor_segment"`; never change raw anchor record values.
+and fallback types `"anchor_segment"`; never change the values in the anchor row.
 Association is a nested AttribDict report with a fresh waveform snapshot,
 chronological source coverage descriptions/ranges, signed waveform-start offset,
 and maximum measured grid/rate differences. Follow the schema in
@@ -143,7 +142,7 @@ reconstruction. The consumer copies available anchor
 STLA/STLO/STDP to the window, including SAC export. Producer estimation
 methods and scientific validation belong to versioned automaid and scientific
 publication; do not explain or endorse producer models here. Missing REQ
-pressure remains undefined; never borrow another record's pressure. Do not
+pressure remains undefined; never borrow pressure from another row. Do not
 infer original segment identity from M.
 
 ### Association Inputs and SAC Comparison References
@@ -156,7 +155,7 @@ references, not association inputs. Their inherited `stats.sac` headers must
 never supply defaults, matching hints, or missing values to the associator.
 
 The intended verification sequence is: read MiniSEED, associate its trace with
-GeoCSV records, optionally project approved fields into fresh `stats.sac`
+GeoCSV rows, optionally project approved fields into fresh `stats.sac`
 headers, then compare those fields key-by-key with `stats.sac` on the paired
 SAC trace read separately by ObsPy. Define field coverage, units, missing-value
 conventions, and numeric precision for the comparisons. Do not promise whole
@@ -224,7 +223,7 @@ attachment/container from another trace or iteration, and never copy an
 existing attachment wholesale as the starting state.
 
 Populate association metadata only from that trace's uniquely matched source
-record, its dataset provenance, and explicitly documented projections of
+GeoCSV row, its dataset provenance, and explicitly documented projections of
 complete source values. Never use an earlier match or
 pre-existing trace metadata to fill missing source values. Requested destination
 containers (`stats.geocsv` and `stats.coordinates`) must be absent, even if
@@ -269,7 +268,8 @@ clock behavior are documented in `../automaid/docs/geocsv.md` and its clock
 matrix. Keep all four repositories synchronized before suggesting commit messages.
 Only MERMAID GeoCSV 1.0.0-rc3 is supported. Preserve literal two-space waveform
 location. Missing required source values raise without defaults.
-GPS, pressure and waveform records retain their required original `source_filename`;
+GeoCSV `gps`, `pressure`, and `waveform` rows retain the required original
+`source_filename`;
 crossings have no source filename. Preserve LOG GPS HDOP and VDOP and MER GPS
 clock offsets as optional observations, including large negative reset offsets.
 
@@ -318,11 +318,15 @@ or Stream in place and returns `None`. ObsPy remains an optional dependency,
 loaded only when association is called. Keep the matching implementation
 private and preserve the scientific contract above.
 
-Use **table** for a pandas `DataFrame`, **row** for pandas operations such as
-filtering or selecting rows, and **record** for a logical GeoCSV data entry.
-A quoted field may span multiple physical lines. `source_index` is the
-zero-based index of the source record, and `source_line` is the one-based
-physical line where that record begins.
+Use **table** for a pandas `DataFrame`. In reader-facing prose, use **GeoCSV
+row** where a paragraph needs to establish that it refers to the metadata
+table. Use **row** thereafter or whenever the context already makes the
+meaning clear. Use **GeoCSV `waveform` row** when needed to distinguish the
+metadata from the waveform itself. For pandas operations, **row** or
+**table row** is sufficient. Use **CSV data record** for a logical entry in
+parsing and provenance. A quoted field can span multiple physical lines.
+`source_index` is the zero-based index of the CSV data record, and
+`source_line` is the one-based physical line where that record begins.
 
 `geocsv.read(...)` returns a list of typed pandas tables, one per supported
 MERMAID dataset, including for a single-dataset file. Schema support is limited
@@ -334,7 +338,7 @@ experimental `attrs` facility: guarantee this metadata on freshly parsed
 tables, but not after arbitrary pandas transformations or file exports.
 
 Keep original GeoCSV header spellings as the DataFrame column labels. Preserve
-file-wide data-record order with a zero-based `RangeIndex` named
+file-wide CSV data record order with a zero-based `RangeIndex` named
 `source_index`, excluding headers and comments, and keep
 timestamps as columns rather than an index because source timestamps need not
 be unique. Use `measured_time` and `derived_time` as declared.

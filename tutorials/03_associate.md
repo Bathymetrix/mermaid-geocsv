@@ -1,8 +1,8 @@
 # Associate GeoCSV metadata with a waveform
 
-`geocsv.associate` attaches the matching GeoCSV waveform-acquisition record
+`geocsv.associate` attaches metadata from the matching GeoCSV `waveform` row
 and MERMAID receiver (station) coordinates to an ObsPy Trace or Stream.
-A `waveform` record describes an original contiguous segment. The included
+Each row describes an original contiguous segment. The included
 MiniSEED and GeoCSV fixtures let these examples run offline.
 
 Companions: [Markdown](03_associate.md) · [Notebook](03_associate.ipynb).
@@ -39,7 +39,7 @@ geocsv.associate(trace, tables)
 
 Association modifies the supplied waveform in place and returns `None`.
 It preserves the waveform samples and native headers. Inspect the attached
-source record and coordinates:
+the matched metadata and station coordinates:
 
 ```python
 print(trace.stats.geocsv.type)
@@ -53,7 +53,7 @@ or ambiguous match raises an error. For another attempt, reread the MiniSEED:
 association requires fresh `stats.geocsv` and `stats.coordinates` destinations.
 
 These small GeoCSV subsets are demonstration fixtures. Use complete histories
-for research; omitted records could affect uniqueness. See the
+for research; omitted rows could affect uniqueness. See the
 [rc3 subset provenance](../data/fixtures/schema-1.0.0-rc3/README.md)
 and [original waveform provenance](../data/fixtures/P0006/waveforms/README.md).
 
@@ -110,9 +110,9 @@ for segment in report.coverage_segments:
     print(segment.source_index, segment.waveform_sample_start, segment.waveform_sample_stop)
 ```
 
-Each line gives a source record's index and its start-inclusive, stop-exclusive
-range on the combined waveform grid. The ranges overlap and their union covers
-the entire window.
+Each output line gives the `source_index` of a contributing GeoCSV row and
+its start-inclusive, stop-exclusive range on the combined waveform grid.
+The ranges overlap and their union covers the entire window.
 
 For optional `create_sac_header=True` and writing with ObsPy, see the
 [SAC tutorial](04_write-sac.md). See the [association API](../docs/associate.md)

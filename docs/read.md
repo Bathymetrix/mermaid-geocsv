@@ -16,10 +16,10 @@ table, = geocsv.read("data/fixtures/schema-1.0.0-rc3/P0006.csv")
 waveform_table = table.loc[table["type"].eq("waveform")]
 ```
 
-## Tables and records
+## Tables and GeoCSV rows
 
-Column labels and row order follow the source. The zero-based `RangeIndex`
-is named `source_index` and identifies each row's source record. A quoted
+Column labels and row order follow the source. The zero-based
+`RangeIndex` is named `source_index` and indexes CSV data records. A quoted
 field can span multiple physical lines. The `measured_time` and
 `derived_time` columns retain repeated timestamps. Input timestamps require
 six fractional digits and a UTC `Z` suffix. `datetime_timezone` converts the
@@ -40,7 +40,7 @@ Each freshly parsed table has an immutable `GeoCSVMetadata` value at
 `table.attrs["geocsv"]`. It holds the schema revision and creation timestamp,
 original comments, field declarations, resolved source path when applicable,
 and download provenance for fetch results. `line_numbers[source_index]` gives
-the one-based physical starting line of a record. `datetime_resolution_ns`
+the one-based physical starting line of a CSV data record. `datetime_resolution_ns`
 records the 1,000 ns resolution of the source timestamp notation. Pandas
 transformations and file exports may discard this metadata.
 

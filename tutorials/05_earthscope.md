@@ -23,7 +23,7 @@ are local. Tutorial tests replay [saved EarthScope responses](../data/fixtures/P
 ## 1. Open the matching rc3 GeoCSV fixture
 
 The [P0006 subset](../data/fixtures/schema-1.0.0-rc3/README.md) retains the
-original export indices of the three detections and nearby candidate records.
+original export indices of the three detections and nearby candidate rows.
 
 ```python
 from pathlib import Path
@@ -46,9 +46,9 @@ retrieval margin is independent of the association tolerance. Use the
 already-corrected `derived_time` and let EarthScope return any quality code.
 
 The `filename` argument saves the raw response before client trimming. Read
-that file as MiniSEED and require one trace. The saved response for record 98
+that file as MiniSEED and require one trace. The saved response for GeoCSV row 98
 has the original sample count and starts within the default 1 ms association
-tolerance. The assertion checks the selected record and match type.
+tolerance. The assertions check the selected row and match type.
 
 ```python
 from tempfile import mkdtemp
@@ -85,8 +85,8 @@ associated_traces = {98: trace}
 print(trace)
 ```
 
-The saved response has quality M, while the original MiniSEED and GeoCSV
-record have Q. Quality is independent of matching. The separate
+The saved response has quality M, while the original MiniSEED and its GeoCSV
+row have Q. Quality is independent of matching. The separate
 [July 6 REQ discrepancy](../notes/open-questions.md#p0006-july-6-req-response-det-start-with-req-count)
 shows why the requested time window alone cannot establish a segment match.
 

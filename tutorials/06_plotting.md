@@ -3,7 +3,7 @@
 Read the included P0006 data and make two plots with pandas and Matplotlib.
 These examples run offline and perform analysis after parsing. The
 [rc3 subset](../data/fixtures/schema-1.0.0-rc3/README.md) contains the
-first 300 data records of the producer export.
+first 300 CSV data records of the producer export.
 
 Companions: [Markdown](06_plotting.md) · [Notebook](06_plotting.ipynb).
 
@@ -35,7 +35,7 @@ table = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")[0]
 
 ## 2. Plot pressure measurements
 
-Select pressure records in the included prefix from June 27 through July 10,
+Select `pressure` rows in the included prefix from June 27 through July 10,
 2018 UTC. Plot the reported gauge pressure in mbar.
 
 ```python
@@ -56,7 +56,7 @@ plt.show()
 
 ## 3. Plot GPS latitude over time
 
-GPS records describe surface fixes. This plot selects the fixes in the included prefix:
+Plot the latitude of the surface fixes from the `gps` rows in the included prefix.
 
 ```python
 gps = table.loc[

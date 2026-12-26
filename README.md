@@ -16,9 +16,12 @@ The reader uses the [MERMAID GeoCSV 1.0.0-rc3 schema](reference/format-spec.md).
 It returns typed pandas tables with 21 columns, separate measured and derived
 values, and source order and provenance. Two literal location spaces represent
 a known blank code. GPS fixes retain available clock offsets (MER) or HDOP and
-VDOP (LOG). Signed gauge pressure readings are preserved. GPS, pressure and
-waveform records retain their original source filenames.
-Waveform records supply estimated position and measured pressure where available.
+VDOP (LOG). Signed gauge pressure readings are preserved. The `gps`,
+`pressure`, and `waveform` rows retain their original source filenames.
+
+Each GeoCSV `waveform` row supplies the estimated receiver position at the
+start of the corresponding waveform segment, along with measured pressure
+when available.
 Coordinate elevation is absent and SAC `stel` is undefined.
 
 ## Install
@@ -92,7 +95,7 @@ associates their metadata, and compares SAC exports with independent fixtures.
 | [`geocsv.associate`](docs/associate.md) | Attach uniquely matched metadata and coordinates to ObsPy waveforms in place. | [03_associate.md](tutorials/03_associate.md) | [03_associate.ipynb](tutorials/03_associate.ipynb) |
 | SAC headers and ObsPy writing | Use `associate(..., create_sac_header=True)`, then ObsPy `Trace.write` or `Stream.write`. | [04_write-sac.md](tutorials/04_write-sac.md) | [04_write-sac.ipynb](tutorials/04_write-sac.ipynb) |
 | EarthScope workflow | Download P0006 waveforms, associate metadata, and verify SAC exports. | [05_earthscope.md](tutorials/05_earthscope.md) | [05_earthscope.ipynb](tutorials/05_earthscope.ipynb) |
-| Plot and analyze records | Use pandas and Matplotlib downstream. | [06_plotting.md](tutorials/06_plotting.md) | [06_plotting.ipynb](tutorials/06_plotting.ipynb) |
+| Plot GeoCSV measurements | Use pandas and Matplotlib downstream. | [06_plotting.md](tutorials/06_plotting.md) | [06_plotting.ipynb](tutorials/06_plotting.ipynb) |
 
 The public testing collection uses immutable, manifest-pinned snapshots. Unit
 tests serve rc3 fixtures over local HTTP and replay saved EarthScope responses.
@@ -104,10 +107,10 @@ Further details are available in the [association report reference](reference/as
 
 Developed and maintained by [Bathymetrix®](https://bathymetrix.com).
 
-Measurement records supply observations. Derived times and estimated positions
+Measurement rows supply observations. Derived times and estimated positions
 come from automaid. The `producer` comment identifies the software version.
 
-`source_index` is the zero-based index of a data record. `source_line` is the
-one-based physical line where that record begins. In a parsed table,
+`source_index` is the zero-based index of a CSV data record. `source_line` is
+the one-based physical line where that record begins. In a parsed table,
 `table.attrs["geocsv"].line_numbers[source_index]` gives that line number.
 Association accepts the list of parsed tables as `tables`.

@@ -8,7 +8,7 @@ returned by [read](read.md), with source indices and metadata intact.
 
 ## Matching
 
-- **Original segments.** Each trace must match exactly one waveform record
+- **Original segments.** Each trace must match exactly one GeoCSV `waveform` row
   by complete station, network, channel, and location (SNCL), corrected
   first-sample time, sample count, and sample rate. Two literal spaces in
   the source location match the empty ObsPy location. The inclusive start
@@ -24,7 +24,7 @@ returned by [read](read.md), with source indices and metadata intact.
   within half a waveform sample interval of their assigned grid points. This
   limit is independent of `time_tolerance`. Overlaps count once.
 
-Repeated traces may match the same record. Source quality and MiniSEED quality
+Repeated traces may match the same row. Source quality and MiniSEED quality
 are retained independently and do not affect matching. Invalid waveform data,
 absent or ambiguous matches, incomplete coverage, and invalid projections
 raise `ValueError`. Unsupported waveform types or non-boolean flags raise
@@ -32,14 +32,14 @@ raise `ValueError`. Unsupported waveform types or non-boolean flags raise
 
 ## Attachments
 
-- `stats.geocsv` holds the complete matched record, its provenance
+- `stats.geocsv` holds the complete matched GeoCSV row, its provenance
   (`dataset_index`, `source_index`, `source_line`, and `metadata`), and an
   `association` report with the waveform snapshot, coverage ranges, and timing
   diagnostics. Coverage ranges describe support for the waveform grid. Sample
   provenance within an overlap remains unknown.
-- `stats.coordinates` holds latitude and longitude in degrees from the
-  matched record's estimated receiver position at the source segment's
-  first sample. An anchor match uses that position for the whole window.
+- `stats.coordinates` holds the latitude and longitude in degrees given by
+  that row. These estimate the receiver position at the source
+  segment's first sample. An anchor match uses that position for the whole window.
 
 Both destinations must be absent. Attachments describe the trace at
 association time. Later waveform processing can leave them out of date,
@@ -49,9 +49,10 @@ and SAC and MiniSEED serialization omit the full association report.
 
 `create_sac_header=True` requires `stats.sac` to be absent. It adds `stla`,
 `stlo`, and `stdp` to a fresh ObsPy SAC baseline. Latitude and longitude
-come from the matched record. Station depth is approximately
+come from the matched row. Station depth is approximately
 `measured_pressure / 100` metres positive downward, with pressure in mbar.
-A REQ record (source quality D) may omit pressure, leaving `stdp` undefined.
+A row for a REQ segment (source quality D) may omit pressure, leaving
+`stdp` undefined.
 Elevation (`stel`) is undefined. Write with ObsPy's `Trace.write` or
 `Stream.write`.
 

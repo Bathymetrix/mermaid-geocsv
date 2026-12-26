@@ -17,7 +17,7 @@ samples can lose precision, and UTC nanoseconds need not survive. The inspected
 ObsPy writer emits SAC version 6; version 7's double-precision footer does not
 make that write path lossless. Ordinary strings occupy eight-byte slots
 (event name uses two); arbitrary dictionary keys do not become file headers.
-Full GeoCSV records and provenance are not serialized into SAC.
+Full GeoCSV rows and their provenance are not serialized into SAC.
 
 A SAC file contains one trace. ObsPy writes separate numbered files for a
 multi-trace Stream and overwrites existing filenames. An exclusively opened
