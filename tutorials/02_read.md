@@ -43,11 +43,11 @@ print(table.shape)
 print(table.dtypes)
 ```
 
-## 2. Select records with pandas
+## 2. Filter table rows with pandas
 
-Select GPS measurements. MER fixes retain available clock offsets, and LOG
-fixes retain available HDOP and VDOP. The source filename identifies the MER
-or LOG file from which each fix was read.
+Select the rows for GPS records. MER fixes retain available clock offsets,
+and LOG fixes retain available HDOP and VDOP. The source filename identifies
+the MER or LOG file from which each fix was read.
 
 ```python
 gps = table.loc[table["type"].eq("gps")]
@@ -55,10 +55,10 @@ gps[["measured_time", "measured_latitude", "measured_longitude",
      "measured_hdop", "measured_vdop", "clock_offset", "source_filename"]].head()
 ```
 
-The `source_index` gives each record's zero-based position in the file's data
-records. Filtering keeps those labels. `measured_time` describes an observation
-epoch. `derived_time` holds a producer-derived epoch, such as a waveform's
-corrected start.
+Filtering rows keeps their `source_index` labels, which give the zero-based
+positions of their records in the source file. `measured_time` describes an
+observation epoch. `derived_time` holds a producer-derived epoch, such as a
+waveform's corrected start.
 
 ## 3. Inspect source metadata
 

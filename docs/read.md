@@ -13,13 +13,14 @@ Bare paths and bytes carry no download provenance.
 from mermaid import geocsv
 
 table, = geocsv.read("data/fixtures/schema-1.0.0-rc3/P0006.csv")
-waveforms = table.loc[table["type"].eq("waveform")]
+waveform_table = table.loc[table["type"].eq("waveform")]
 ```
 
 ## Tables and records
 
-Column labels and record order follow the source. The zero-based `RangeIndex`
-is named `source_index` and counts data records. The `measured_time` and
+Column labels and row order follow the source. The zero-based `RangeIndex`
+is named `source_index` and identifies each row's source record. A quoted
+field can span multiple physical lines. The `measured_time` and
 `derived_time` columns retain repeated timestamps. Input timestamps require
 six fractional digits and a UTC `Z` suffix. `datetime_timezone` converts the
 returned time columns to the requested timezone while preserving instants.

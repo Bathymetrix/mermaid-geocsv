@@ -17,8 +17,9 @@ declarations each take 21 entries in that order.
 type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
 ```
 
-Every row requires `type`, `network`, and `station`. GPS, pressure and waveform rows
-also require `source_filename`, the original basename including its extension.
+Every record requires `type`, `network`, and `station`. GPS, pressure and
+waveform records also require `source_filename`, the original basename
+including its extension.
 GPS permits `.MER` or `.LOG`, pressure requires `.LOG`, and waveform requires
 `.MER`. Directory components are invalid.
 Derived crossings leave it empty. This table lists the
@@ -33,23 +34,24 @@ values. Width includes trailing empty cells.
 | `waveform` | `derived_time`, estimated latitude and longitude, `location`, `channel`, `data_quality`, `sample_rate`, `sample_count`, `time_correction_applied`, and `measured_pressure` for DET | `measured_pressure` for REQ |
 
 Latitudes are within ±90° and longitudes within ±180°. Rates and counts are
-positive. Pressure measurements in `pressure` rows retain signed gauge
+positive. Pressure measurements in `pressure` records retain signed gauge
 readings. Waveform pressures and the configured pressure proxy at crossings
 are nonnegative. No depth or elevation column is present. Waveform
 `data_quality` is `Q` for DET and `D` for REQ. Identity strings preserve
 leading zeros. Known blank waveform location is two ASCII spaces.
 
-GPS fixes and pressure observations retain their measured times. Crossing rows have
-no clock correction field.
+GPS fixes and pressure observations retain their measured times. Crossing
+records have no clock correction field.
 
-For crossing rows, `derived_time` is the epoch of the position anchor used by
+For crossing records, `derived_time` is the epoch of the position anchor used by
 Automaid. When the close-fix fallback applies, it equals the retained GPS fix
 time and can differ from the pressure-interpolated threshold-crossing time.
 
 A waveform's derived time
 is its corrected first-sample time. Its original time can be recovered by
 subtracting `time_correction_applied` at the precision of the stored values.
-A MER GPS row's `clock_offset` is acquisition-board time minus GPS time at that fix.
+A MER GPS record's `clock_offset` is acquisition-board time minus GPS time
+at that fix.
 Offsets around −1.6 billion seconds indicate acquisition-board resets to Unix
 time zero (1970). LOG GPS fixes retain unitless `measured_hdop` and
 `measured_vdop` when available.
@@ -57,7 +59,7 @@ The [producer rules](../../automaid/docs/geocsv.md) describe modeled pressure
 positions and retained crossing anchor epochs.
 
 The reader keeps both time columns, including their missing values and
-source-index provenance. Association matches only waveform rows using their
+source-index provenance. Association matches only waveform records using their
 derived time, SNCL, rate and count. The raw attachment retains all rc3 fields,
 including `source_filename` and missing GPS-only fields. Association uses
 estimated coordinates and projects approximate depth from measured waveform
@@ -90,7 +92,7 @@ Every populated timestamp uses `YYYY-MM-DDTHH:MM:SS.ffffffZ`. Numeric values
 must parse as finite binary64 floats or signed 64-bit base-ten integers as
 declared. Whitespace-only cells are invalid except for the two-space waveform
 location. Record order and repeated timestamps are preserved. The publisher
-requires each row's populated time to lie within the measured GPS span.
+requires each record's populated time to lie within the measured GPS span.
 
 ## Complete synthetic example
 

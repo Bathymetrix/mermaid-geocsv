@@ -18,7 +18,7 @@ values, and source order and provenance. Two literal location spaces represent
 a known blank code. GPS fixes retain available clock offsets (MER) or HDOP and
 VDOP (LOG). Signed gauge pressure readings are preserved. GPS, pressure and
 waveform records retain their original source filenames.
-Waveform rows supply estimated position and measured pressure where available.
+Waveform records supply estimated position and measured pressure where available.
 Coordinate elevation is absent and SAC `stel` is undefined.
 
 ## Install
@@ -104,10 +104,10 @@ Further details are available in the [association report reference](reference/as
 
 Developed and maintained by [Bathymetrix®](https://bathymetrix.com).
 
-Measurement rows supply observations. Derived times and estimated positions
+Measurement records supply observations. Derived times and estimated positions
 come from automaid. The `producer` comment identifies the software version.
 
-GeoCSV references use `source_index` for zero-based data rows and `source_line`
-for one-based physical starting lines, as in a text editor. Metadata
-`line_numbers[index]` maps between them. Association accepts the parsed
-DataFrame list as `tables`.
+`source_index` is the zero-based index of a data record. `source_line` is the
+one-based physical line where that record begins. In a parsed table,
+`table.attrs["geocsv"].line_numbers[source_index]` gives that line number.
+Association accepts the list of parsed tables as `tables`.

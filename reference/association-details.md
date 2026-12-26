@@ -19,19 +19,19 @@ against GeoCSV; it never repairs a mismatch by rewriting either source.
 Paired SAC files are independent comparison references, never association
 inputs or sources of missing metadata.
 
-Eligible rc3 source rows have `type == "waveform"`. These describe original
+Eligible rc3 source records have `type == "waveform"`. These describe original
 contiguous detected and requested acquisitions. Matching uses `derived_time`,
 `sample_count`, `sample_rate`, and the four lowercase SNCL columns. The raw
 attachment preserves all original rc3 column names and raw values, including
 `source_filename`. GPS-only `measured_hdop`, `measured_vdop` and `clock_offset`
 remain missing on waveform attachments. A repeated request may originate in a
-different MER file from the deduplicated source row; source filenames are retained
+different MER file from the deduplicated source record; source filenames are retained
 as provenance and are independent of matching identity.
 
 In the MERMAID construction, each original contiguous segment has one
-event row. Multiple traces may independently match that row, including
+event record. Multiple traces may independently match that record, including
 identical waveforms requested in different MER files. One trace must resolve
-to exactly one row; ambiguity never permits combining source metadata.
+to exactly one record; ambiguity never permits combining source metadata.
 
 Position is the producer-estimated receiver position at the **source segment's first sample time**,
 independent of duration or repeat-request date. It is not averaged over the
@@ -69,13 +69,13 @@ filter or disambiguate matches. See the [data-quality reference](mermaid-data-qu
 for DET Q, REQ D, raw-buffer R, and legacy archive M distinctions.
 
 Before matching, source preflight rejects invalid identities on every event
-row, even unrelated ones, and duplicate complete SNCL/UTC-start/count/rate
+record, even unrelated ones, and duplicate complete SNCL/UTC-start/count/rate
 keys across supplied datasets. Different counts can disambiguate the same
 SNCL/start. Missing or timezone-naive starts are ineligible candidates;
-diagnostics identify skipped rows when no unique match can be made.
+diagnostics identify skipped records when no unique match can be made.
 
 Event lookup groups complete SNCL and sorts UTC starts once per call. Every
-trace must then resolve to one eligible row under the actual tolerance,
+trace must then resolve to one eligible record under the actual tolerance,
 count, and rate rules. Zero or multiple matches raise `ValueError` with
 source/candidate context. All matches and fallback coverage checks finish
 before projections are built; all projections validate before any trace is
@@ -89,12 +89,12 @@ its matched record, dataset provenance, and documented projection rules.
 Nothing is merged, overwritten, deleted, or filled from existing trace
 metadata. A failed batch leaves all supplied traces unchanged.
 
-`stats.geocsv` contains a mutable snapshot of the complete parsed row, with
+`stats.geocsv` contains a mutable snapshot of the complete parsed record, with
 original field names, values, and missingness, plus:
 
 | Key | Meaning |
 | --- | --- |
-| `source_line` | One-based physical starting line of the matched source row. |
+| `source_line` | One-based physical starting line of the matched source record. |
 | `source_index` | Original file-wide data-source index, not a physical line number. |
 | `dataset_index` | Position of the matched table in the supplied table list. |
 | `metadata` | That table's immutable `GeoCSVMetadata`, including units and source/download provenance. |
@@ -134,7 +134,7 @@ Each `coverage_segments` entry contains:
 | `sampling_rate_hz`, `sample_count` | Original source rate/count, not a clipped count. |
 | `dataset_index` | Zero-based position of the dataset in the supplied DataFrame list. |
 | `source_index` | Zero-based file-wide data-source index, excluding headers and comments; it does not restart for each dataset. |
-| `source_line` | One-based physical starting line in that source file, counting headers, comments and blank lines; `None` if the row has no recorded physical line. |
+| `source_line` | One-based physical starting line in that source file, counting headers, comments and blank lines; `None` if the record has no recorded physical line. |
 | `waveform_sample_start`, `waveform_sample_stop` | Clipped contributing waveform range, zero-based, start inclusive and stop exclusive. Overlaps may appear in different entries and are counted once for coverage. |
 
 `len(association.coverage_segments)` gives the source segment count. Source
@@ -158,8 +158,8 @@ dataset then source index), and its first boundary sample before its last.
 
 The report is a mutable association-time snapshot. Later changes to waveform
 Stats, source tables, or other traces do not refresh it. Association never
-moves or interpolates samples. Coverage rows are evidence that the supplied
-waveform grid is supported, not proof that these rows were actually concatenated
+moves or interpolates samples. Coverage records are evidence that the supplied
+waveform grid is supported, not proof that these records were actually concatenated
 or supplied particular values in an overlap. Arbitrary GeoCSV reports are not
 serialized into SAC or MiniSEED headers.
 
@@ -251,7 +251,7 @@ Choose merge behavior explicitly before association.
 
 ## Geographic meaning and later processing
 
-Association copies the matched source row's geography. For combined or clipped
+Association copies the matched source record's geography. For combined or clipped
 windows, this is the containing anchor's geography, unchanged. Consult the
 automaid version in the GeoCSV `producer` comment for scientific estimation
 methods and assumptions. Missing pressure remains absent.

@@ -3,7 +3,7 @@
 Read the included P0006 data and make two plots with pandas and Matplotlib.
 These examples run offline and perform analysis after parsing. The
 [rc3 subset](../data/fixtures/schema-1.0.0-rc3/README.md) contains the
-first 300 rows of the producer export.
+first 300 data records of the producer export.
 
 Companions: [Markdown](06_plotting.md) · [Notebook](06_plotting.ipynb).
 
