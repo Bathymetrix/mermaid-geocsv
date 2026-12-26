@@ -43,7 +43,7 @@ standard headers and adds station latitude, longitude, and approximate MERMAID
 station depth (`stdp = measured_pressure / 100`). The rc3 export leaves `stel` undefined.
 Depth is in metres positive downward, with pressure in mbar (100 mbar approximately 1 m).
 These are station-location `st*` projections; earthquake-source `ev*` headers
-are not populated. The [SAC mapping](../docs/sac.md#geographic-mapping) defines
+are not populated. The [SAC mapping](../docs/associate.md#sac-headers) defines
 units and the missing-REQ-pressure exception. Samples remain raw counts.
 
 ## 2. Write and reopen a SAC file
@@ -81,5 +81,5 @@ with TemporaryDirectory() as directory:
 
 Associate the final waveform after clipping or merging. Later edits do not
 refresh the headers. See the [association tutorial](03_associate.md) and the
-[SAC reference](../docs/sac.md) for missing-value rules,
+[SAC verification reference](../reference/sac-verification.md) for
 precision, independent SAC comparisons, and export checks.

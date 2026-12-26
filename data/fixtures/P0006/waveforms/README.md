@@ -13,7 +13,7 @@ responses were collected on 2026-10-27.
 
 The detections are isolated examples in the complete history. REQ record 100
 is excluded because its saved response has a different start and ambiguous
-containing anchors; see the [unresolved discrepancy](../../../../docs/open-questions.md#p0006-july-6-req-response-det-start-with-req-count).
+containing anchors; see the [unresolved discrepancy](../../../../notes/open-questions.md#p0006-july-6-req-response-det-start-with-req-count).
 
 `earthscope/record_*.mseed` stores the unmodified public service responses
 saved by ObsPy `Client.get_waveforms(filename=...)`. Each request uses complete

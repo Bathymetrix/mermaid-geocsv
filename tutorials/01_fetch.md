@@ -1,7 +1,7 @@
 # Fetch GeoCSV files
 
-After an rc3 testing snapshot is activated, use this example to fetch verified
-metadata from the testing collection.
+These examples fetch verified MERMAID GeoCSV files from the public testing
+collection.
 
 Companions: [Markdown](01_fetch.md) · [Notebook](01_fetch.ipynb).
 
@@ -29,8 +29,8 @@ from mermaid import geocsv
 
 base_url = "https://bathymetrix.com/geocsv/testing/"
 downloads = geocsv.fetch("P0006", base_url=base_url, output_dir=None)
-records = geocsv.read(downloads)[0]
-records.head()
+table = geocsv.read(downloads)[0]
+table.head()
 ```
 
 Inspect the selected snapshot and its schema:
@@ -39,7 +39,7 @@ Inspect the selected snapshot and its schema:
 release = downloads[0].provenance.release_id
 print(release)
 print(downloads[0].provenance.testing_only)  # True
-print(records.attrs["geocsv"].schema_version)
+print(table.attrs["geocsv"].schema_version)
 ```
 
 Without `release`, fetch resolves the collection's latest pointer. Latest can change;

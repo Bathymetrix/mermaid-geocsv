@@ -12,7 +12,7 @@ approximate depth from water pressure. Optional SAC projections populate only
 `stla`, `stlo`, and `stdp`. Earthquake-source metadata and `ev*` header
 projections are outside this package's scope.
 
-The reader uses the [MERMAID GeoCSV 1.0.0-rc3 schema](docs/format-spec.md).
+The reader uses the [MERMAID GeoCSV 1.0.0-rc3 schema](reference/format-spec.md).
 It returns typed pandas tables with 21 columns, separate measured and derived
 values, and source order and provenance. Two literal location spaces represent
 a known blank code. GPS fixes retain available clock offsets (MER) or HDOP and
@@ -50,8 +50,8 @@ from mermaid import geocsv
 from pathlib import Path
 
 path = Path("data/fixtures/schema-1.0.0-rc3/P0006.csv")
-records, = geocsv.read(path)
-print(records.head())
+tables = geocsv.read(path)
+print(tables[0].head())
 ```
 
 For waveform association, install the ObsPy extra and use the included
@@ -62,7 +62,7 @@ from obspy import read as read_waveforms
 
 mseed = Path("data/fixtures/P0006/waveforms/20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed")
 trace, = read_waveforms(str(mseed))
-geocsv.associate(trace, [records], create_sac_header=True)
+geocsv.associate(trace, tables, create_sac_header=True)
 project_metadata = {
     "metadata_path": str(path),
     "source_index": trace.stats.geocsv.source_index,
@@ -87,21 +87,20 @@ associates their metadata, and compares SAC exports with independent fixtures.
 
 | Operation | Purpose | Guide | Notebook |
 | --- | --- | --- | --- |
-| `geocsv.fetch(...)` | Retrieve verified GeoCSV files to disk or memory. | [01_fetch.md](tutorials/01_fetch.md) | [01_fetch.ipynb](tutorials/01_fetch.ipynb) |
-| `geocsv.read(...)` | Parse local paths, bytes, or fetch results into dataset tables. | [02_read.md](tutorials/02_read.md) | [02_read.ipynb](tutorials/02_read.ipynb) |
-| `geocsv.associate(...)` | Attach uniquely matched metadata and coordinates to ObsPy waveforms in place. | [03_associate.md](tutorials/03_associate.md) | [03_associate.ipynb](tutorials/03_associate.ipynb) |
+| [`geocsv.fetch`](docs/fetch.md) | Retrieve verified GeoCSV files to disk or memory. | [01_fetch.md](tutorials/01_fetch.md) | [01_fetch.ipynb](tutorials/01_fetch.ipynb) |
+| [`geocsv.read`](docs/read.md) | Parse local paths, bytes, or fetch results into dataset tables. | [02_read.md](tutorials/02_read.md) | [02_read.ipynb](tutorials/02_read.ipynb) |
+| [`geocsv.associate`](docs/associate.md) | Attach uniquely matched metadata and coordinates to ObsPy waveforms in place. | [03_associate.md](tutorials/03_associate.md) | [03_associate.ipynb](tutorials/03_associate.ipynb) |
 | SAC headers and ObsPy writing | Use `associate(..., create_sac_header=True)`, then ObsPy `Trace.write` or `Stream.write`. | [04_write-sac.md](tutorials/04_write-sac.md) | [04_write-sac.ipynb](tutorials/04_write-sac.ipynb) |
 | EarthScope workflow | Download P0006 waveforms, associate metadata, and verify SAC exports. | [05_earthscope.md](tutorials/05_earthscope.md) | [05_earthscope.ipynb](tutorials/05_earthscope.ipynb) |
 | Plot and analyze records | Use pandas and Matplotlib downstream. | [06_plotting.md](tutorials/06_plotting.md) | [06_plotting.ipynb](tutorials/06_plotting.ipynb) |
 
-The public testing workflow uses immutable, manifest-pinned snapshots.
-The fetch tutorial applies after an rc3 testing snapshot is activated. Unit tests
-serve rc3 fixtures over local HTTP and replay saved EarthScope responses.
-See [hosting](docs/hosting.md) and [fetch](docs/fetch.md).
+The public testing collection uses immutable, manifest-pinned snapshots. Unit
+tests serve rc3 fixtures over local HTTP and replay saved EarthScope responses.
+See the [hosting runbook](../bathymetrix-site/docs/geocsv-hosting.md).
 
-Detailed matching rules, association reports, SAC precision and provenance
-limits, format rules, and fixture references are in the
-[documentation index](docs/README.md).
+Further details are available in the [association report reference](reference/association-details.md),
+[SAC verification reference](reference/sac-verification.md), and
+[fixture inventory](data/fixtures/README.md).
 
 Developed and maintained by [Bathymetrix®](https://bathymetrix.com).
 

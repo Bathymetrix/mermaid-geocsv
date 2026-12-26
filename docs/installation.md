@@ -134,13 +134,13 @@ python -m jupyterlab tutorials/03_associate.ipynb
 The [SAC writing tutorial](../tutorials/04_write-sac.md) and
 [notebook](../tutorials/04_write-sac.ipynb) demonstrate header creation and ObsPy export.
 Comparison rules for independent automaid SAC references are defined in the
-[SAC reference](sac.md).
+[SAC verification reference](../reference/sac-verification.md).
 
 Each tutorial is standalone and has a synchronized Markdown companion.
 Follow the numbered tutorials in the [README](../README.md#api-and-tutorials),
 starting with [fetching](../tutorials/01_fetch.md) and
 [reading](../tutorials/02_read.md). Each can also run independently. See the
-[reader specification](reader-spec.md) for API and format details.
+[read reference](read.md) for API and format details.
 
 ## Development tests
 

@@ -1,15 +1,15 @@
-# Waveform association
+# Association details
 
 `geocsv.associate` attaches source metadata and receiver coordinates to
 MiniSEED-derived ObsPy traces. The [association tutorial](../tutorials/03_associate.md)
-provides introductory executable examples. This reference defines the public API and
-collects the scientific rationale and validation rules; waveform processing
-remains downstream.
+provides executable examples. The [API reference](../docs/associate.md) summarizes
+the interface. This reference defines the report fields and details the validation
+rules and their timing rationale.
 
 ## Scope and authority
 
 Association describes MERMAID receiver (station) locations. Optional SAC
-projections supply only `stla`, `stlo`, `stel`, and `stdp`; the pressure-derived
+projections supply only `stla`, `stlo`, and `stdp`; the pressure-derived
 `stdp` is approximate station depth. Earthquake-source metadata and `ev*`
 projections are outside this package's scope.
 
@@ -41,7 +41,7 @@ waveform.
 
 The signature is `associate(waveforms, tables, *, time_tolerance=0.001,
 allow_first_segment=False, create_sac_header=False)`. It modifies a Trace or Stream in place and
-returns `None`; records are tables from `geocsv.read`, retaining their
+returns `None`. Supply tables from `geocsv.read` with their original
 source indices and immutable GeoCSV metadata.
 
 A standard match requires:
@@ -96,7 +96,7 @@ original field names, values, and missingness, plus:
 | --- | --- |
 | `source_line` | One-based physical starting line of the matched source row. |
 | `source_index` | Original file-wide data-source index, not a physical line number. |
-| `dataset_index` | Position of the matched table in the supplied records list. |
+| `dataset_index` | Position of the matched table in the supplied table list. |
 | `metadata` | That table's immutable `GeoCSVMetadata`, including units and source/download provenance. |
 | `association` | Nested association report described below. |
 
@@ -138,7 +138,7 @@ Each `coverage_segments` entry contains:
 | `waveform_sample_start`, `waveform_sample_stop` | Clipped contributing waveform range, zero-based, start inclusive and stop exclusive. Overlaps may appear in different entries and are counted once for coverage. |
 
 `len(association.coverage_segments)` gives the source segment count. Source
-source indices and line numbers refer to the file actually parsed, including a fixture
+indices and line numbers refer to the file actually parsed, including a fixture
 subset; they are not indices into an unparsed full history. Dataset indices
 refer to the supplied list, which can combine files.
 
@@ -253,7 +253,7 @@ Choose merge behavior explicitly before association.
 
 Association copies the matched source row's geography. For combined or clipped
 windows, this is the containing anchor's geography, unchanged. Consult the
-automaid version in the GeoCSV `#attribution` header for scientific estimation
+automaid version in the GeoCSV `producer` comment for scientific estimation
 methods and assumptions. Missing pressure remains absent.
 
 Associate the final waveform after any clipping or merging. Later changes to
@@ -264,16 +264,15 @@ sample-contribution history is reconstructed.
 
 Optional `create_sac_header=True` adds fresh SAC station headers for either
 association label. The flag must be a Python bool; the default False leaves
-existing SAC headers untouched. The [SAC reference](sac.md) owns the mapping,
-missing-pressure rules, and storage limits. ObsPy owns writing, and the
-publisher owns final export verification.
+existing SAC headers untouched. See the [SAC mapping](../docs/associate.md#sac-headers) for missing pressure and
+the [SAC verification reference](sac-verification.md) for storage and comparison limits.
 
 ## Timing evidence
 
 The automaid writer serializes already corrected waveform starts
 as UTC with six fractional digits, rounding exact microsecond ties to even.
 Historical pre-migration output retained milliseconds. Association must not apply
-`TimeCorrectionApplied` again. The unchanged default start tolerance retains its
+`time_correction_applied` again. The unchanged default start tolerance retains its
 historical fixture basis; the new spelling does not justify tightening it. The
 [fixture evidence](../data/fixtures/schema-1.0.0-rc3/README.md)
 records the bounded sample behind that choice; it is not a clock-accuracy
@@ -292,4 +291,4 @@ and [preserved P0006 service response](../tests/fixtures/association/P0006_20180
 exercise differing source-grid phases and overlapping ranges. Their provenance,
 counts, and measured offsets are maintained with the fixtures. Coverage cannot
 identify which source supplied overlap values or detect gaps filled upstream;
-see [open scientific questions](open-questions.md#association-scientific-questions).
+see [open scientific questions](../notes/open-questions.md#association-scientific-questions).

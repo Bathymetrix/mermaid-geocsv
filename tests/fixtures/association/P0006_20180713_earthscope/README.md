@@ -60,8 +60,8 @@ or evidence of which archive layer selected the values. The test preserves
 this evidence without inferring acquisition lineage from quality M.
 
 See [`tests/test_earthscope_response.py`](../../../test_earthscope_response.py),
-[open archive questions](../../../../docs/open-questions.md#association-scientific-questions), and
-[current coverage policy](../../../../docs/obspy-association.md#clipped-and-combined-windows).
+[open archive questions](../../../../notes/open-questions.md#association-scientific-questions), and
+[current coverage policy](../../../../reference/association-details.md#clipped-and-combined-windows).
 ObsPy source was inspected read-only at
 `50033e1daf95233cd4f30e95a49c37fd50be2ccd`, separately from installed 1.5.1,
 including the FDSN client's parse/trim boundary. The fixture test reads the
@@ -71,7 +71,7 @@ Record-level checks distinguish archive selection from reader assembly. The
 first retained REQ record header starts at 09:52:01.434792000 UTC while the
 corresponding assembled Trace sample is at 09:52:01.455932718. The local
 original REQ start is already 21.040431 ms off the nearest original DET sample.
-These are separate from the report's 21.813578 ms GeoCSV-to-Trace maximum.
+These are separate from the report's 21.031578 ms GeoCSV-to-Trace maximum.
 ObsPy's reader joins records within half an interval; an assembled regular grid
 does not prove identical raw record timing. The legacy LOG/MER correction's
 contribution is not established by these comparisons.

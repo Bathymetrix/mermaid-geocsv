@@ -111,5 +111,5 @@ The final window must have a unique containing anchor and complete source-grid
 coverage. Overlapping ranges count once. Association performs no merge itself.
 
 For optional `create_sac_header=True` and writing with ObsPy, see the
-[SAC tutorial](04_write-sac.md). Detailed tolerances, report fields, and projection
-rules are in the [association reference](../docs/obspy-association.md).
+[SAC tutorial](04_write-sac.md). See the [association API](../docs/associate.md)
+and the [matching and report reference](../reference/association-details.md).

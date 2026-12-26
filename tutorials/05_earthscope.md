@@ -52,8 +52,8 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
-records = tables[0]
-print(records.loc[[98, 169, 239], ["derived_time", "sample_count"]])
+table = tables[0]
+print(table.loc[[98, 169, 239], ["derived_time", "sample_count"]])
 ```
 
 ## 2. Download and associate the first detection
@@ -82,7 +82,7 @@ output_dir = Path(mkdtemp(prefix="mermaid-earthscope-"))
 print(f"Downloads and SAC exports: {output_dir}")
 client = Client("https://service.earthscope.org", timeout=30)
 
-row = records.loc[98]
+row = table.loc[98]
 start = UTCDateTime(row["derived_time"].isoformat())
 last_sample = start + (int(row["sample_count"]) - 1) / float(row["sample_rate"])
 raw_path = output_dir / "P0006_record_98.mseed"
@@ -104,7 +104,7 @@ print(trace.stats.geocsv.association.type)
 The single-trace unpacking and association checks intentionally fail if a
 future service response no longer represents this original segment. The
 source history includes nearby candidates; no rows are discarded to force a
-match. The [July 6 REQ discrepancy](../docs/open-questions.md#p0006-july-6-req-response-det-start-with-req-count)
+match. The [July 6 REQ discrepancy](../notes/open-questions.md#p0006-july-6-req-response-det-start-with-req-count)
 is excluded because its returned start does not match its original row and the
 containing-anchor candidates are ambiguous against this history.
 
@@ -224,7 +224,7 @@ additional_examples = [
     (239, "20180715T224815.06_5B4C1D4F.MER.DET.WLT5", -1000),
 ]
 for record_index, basename, start_offset_ns in additional_examples:
-    row = records.loc[record_index]
+    row = table.loc[record_index]
     start = UTCDateTime(row["derived_time"].isoformat())
     last_sample = start + (int(row["sample_count"]) - 1) / float(row["sample_rate"])
     raw_path = output_dir / f"P0006_record_{record_index}.mseed"
@@ -248,7 +248,7 @@ for record_index, basename, start_offset_ns in additional_examples:
 The new output directory retains all three raw downloads and SAC exports.
 Rerunning the tutorial creates another directory; rerunning a write cell
 overwrites that cell's output file. SAC does not preserve the complete GeoCSV
-attachment. Keep the associated traces and fetched records in memory for
+attachment. Keep the associated traces and parsed table in memory for
 association provenance, and retain raw responses to document the download.
 
 Live services can change availability, record selection, timing, or

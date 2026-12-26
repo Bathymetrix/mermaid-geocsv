@@ -1,9 +1,9 @@
 # Open scientific questions and deferred scope
 
-The [reader specification](reader-spec.md), [association reference](obspy-association.md),
-and [SAC mapping](sac.md) define current behavior. The questions here remain
+The [read reference](../docs/read.md), [association reference](../docs/associate.md),
+and [SAC mapping](../docs/associate.md#sac-headers) define current behavior. The questions here remain
 unresolved; they do not authorize silently changing scientific values or
-matching rules. The [GeoCSV v2.0.4 specification](references/GeoCSV_v2.0.4.pdf)
+matching rules. The [GeoCSV v2.0.4 specification](../reference/GeoCSV_v2.0.4.pdf)
 does not settle every MERMAID convention or interoperability question.
 
 Scientific estimation methods, assumptions and validation belong to the automaid
@@ -72,10 +72,9 @@ These are scope decisions requiring concrete consumers and scientific rules,
 not promised APIs: GeoCSV authoring, resampled/transformed acquisition
 reconstruction, StationXML/Inventory conversion and position epochs, live
 metadata synchronization, and package-managed association persistence.
-Production promotion remains a separate [hosting decision](hosting.md).
+Production promotion remains a separate [publication decision](../../mermaid-publisher/docs/geocsv/contract.md#testing-only-boundary).
 
-See the geographic SAC mappings; see [SAC](sac.md).
-Additional mappings require explicit agreement:
+Additional [SAC mappings](../docs/associate.md#sac-headers) require explicit agreement.
 
 | Concern | Constraint |
 | --- | --- |

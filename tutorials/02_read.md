@@ -33,15 +33,15 @@ if root.name in {"docs", "tutorials"}:
 
 path = root / "data/fixtures/schema-1.0.0-rc3/P0006.csv"
 tables = geocsv.read(path)
-records = tables[0]  # A list is returned even for a single dataset.
-records.head()
+table = tables[0]  # A list is returned even for a single dataset.
+table.head()
 ```
 
 Inspect the columns and their pandas dtypes:
 
 ```python
-print(records.shape)
-print(records.dtypes)
+print(table.shape)
+print(table.dtypes)
 ```
 
 ## 2. Select records with pandas
@@ -51,7 +51,7 @@ fixes retain available HDOP and VDOP. The source filename identifies the MER
 or LOG file from which each fix was read.
 
 ```python
-gps = records.loc[records["type"].eq("gps")]
+gps = table.loc[table["type"].eq("gps")]
 gps[["measured_time", "measured_latitude", "measured_longitude",
      "measured_hdop", "measured_vdop", "clock_offset", "source_filename"]].head()
 ```
@@ -62,7 +62,7 @@ among the file's data records. Filtering keeps those labels. The `measured_time`
 ## 3. Inspect source metadata
 
 ```python
-metadata = records.attrs["geocsv"]
+metadata = table.attrs["geocsv"]
 print(metadata.field_units["measured_pressure"])
 print(metadata.source_path)
 ```
@@ -100,5 +100,5 @@ This example reads the included single-line-record fixture. The `comment="#"`
 shortcut is not a general GeoCSV parser for arbitrary multiline content.
 Empty cells remain empty strings in this inspection, rather than the typed
 reader's missing values.
-See the [reader specification](../docs/reader-spec.md) for format and timestamp
+See the [read reference](../docs/read.md) for format and timestamp
 rules, or [plotting](06_plotting.md) for a quick visualization.

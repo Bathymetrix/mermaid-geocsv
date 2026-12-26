@@ -1,0 +1,60 @@
+# associate
+
+`geocsv.associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False, create_sac_header=False)`
+attaches MERMAID receiver metadata in place to a MiniSEED-derived ObsPy
+`Trace` or `Stream` and returns `None`. Install the
+[ObsPy extra](installation.md#optional-obspy-support). Supply the list of tables
+returned by [read](read.md), with source indices and metadata intact.
+
+## Matching
+
+- **Original segments.** Each trace must match exactly one waveform record
+  by complete station, network, channel, and location (SNCL), corrected
+  first-sample time, sample count, and sample rate. Two literal spaces in
+  the source location match the empty ObsPy location. The inclusive start
+  tolerance is `time_tolerance` in seconds (1 ms by default), the sample
+  count must agree exactly, and the inclusive rate tolerance is 0.00001 Hz.
+  The report type is `single_segment`.
+- **Clipped or combined windows.** With `allow_first_segment=True`, exactly
+  one source segment must contain the first waveform sample, allowing
+  `time_tolerance` at the interval boundaries. If that segment also passes
+  the original-segment rules, the match is `single_segment`. Otherwise, the
+  match is `anchor_segment` and the union of clipped source ranges must cover
+  the waveform grid without gaps. Retained boundary samples must be strictly
+  within half a waveform sample interval of their assigned grid points. This
+  limit is independent of `time_tolerance`. Overlaps count once.
+
+Repeated traces may match the same record. Source quality and MiniSEED quality
+are retained independently and do not affect matching. Invalid waveform data,
+absent or ambiguous matches, incomplete coverage, and invalid projections
+raise `ValueError`. Unsupported waveform types or non-boolean flags raise
+`TypeError`. Association validates the entire batch before attaching metadata.
+
+## Attachments
+
+- `stats.geocsv` holds the complete matched record, its provenance
+  (`dataset_index`, `source_index`, `source_line`, and `metadata`), and an
+  `association` report with the waveform snapshot, coverage ranges, and timing
+  diagnostics. Coverage ranges describe support for the waveform grid. Sample
+  provenance within an overlap remains unknown.
+- `stats.coordinates` holds latitude and longitude in degrees from the
+  matched record's estimated receiver position at the source segment's
+  first sample. An anchor match uses that position for the whole window.
+
+Both destinations must be absent. Attachments describe the trace at
+association time. Later waveform processing can leave them out of date,
+and SAC and MiniSEED serialization omit the full association report.
+
+## SAC headers
+
+`create_sac_header=True` requires `stats.sac` to be absent. It adds `stla`,
+`stlo`, and `stdp` to a fresh ObsPy SAC baseline. Latitude and longitude
+come from the matched record. Station depth is approximately
+`measured_pressure / 100` metres positive downward, with pressure in mbar.
+A REQ record (source quality D) may omit pressure, leaving `stdp` undefined.
+Elevation (`stel`) is undefined. Write with ObsPy's `Trace.write` or
+`Stream.write`.
+
+[Association tutorial](../tutorials/03_associate.md) ·
+[Matching rules and report fields](../reference/association-details.md) ·
+[SAC storage and verification](../reference/sac-verification.md)

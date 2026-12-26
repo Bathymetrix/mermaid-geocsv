@@ -30,7 +30,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-records = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")[0]
+table = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")[0]
 ```
 
 ## 2. Plot pressure measurements
@@ -39,10 +39,10 @@ Select pressure measurements from the first two weeks. Plot the source values
 in mbar, without converting them to depth:
 
 ```python
-pressure = records.loc[
-    records["type"].eq("pressure")
-    & records["measured_time"].ge("2018-06-27")
-    & records["measured_time"].lt("2018-07-11")
+pressure = table.loc[
+    table["type"].eq("pressure")
+    & table["measured_time"].ge("2018-06-27")
+    & table["measured_time"].lt("2018-07-11")
 ].dropna(subset=["measured_pressure"]).sort_values("measured_time")
 
 fig, ax = plt.subplots(figsize=(9, 3))
@@ -59,8 +59,8 @@ plt.show()
 GPS records describe surface fixes. This plot selects the fixes in the included prefix:
 
 ```python
-gps = records.loc[
-    records["type"].eq("gps")
+gps = table.loc[
+    table["type"].eq("gps")
 ].dropna(subset=["measured_latitude"]).sort_values("measured_time")
 
 fig, ax = plt.subplots(figsize=(9, 3))

@@ -1,43 +1,8 @@
-# SAC station headers and ObsPy writing
+# SAC writing and verification
 
-Use `associate(..., create_sac_header=True)` on the final MiniSEED-derived
-waveform, then ObsPy `Trace.write` or `Stream.write`. The [SAC tutorial](../tutorials/04_write-sac.md)
-provides runnable examples. Matching, fresh destinations, and the in-memory
-report are defined in the [association reference](obspy-association.md).
-
-## Geographic mapping
-
-Association constructs ObsPy's fresh SAC baseline and adds these geographic
-projections. `stats.sac` must be absent, including an empty container.
-All requested projections validate before any trace is modified.
-
-| SAC header | Source and units |
-| --- | --- |
-| `stla` | Matched `estimated_latitude`, in `degrees_north`. |
-| `stlo` | Matched `estimated_longitude`, in `degrees_east`. |
-| `stel` | Undefined. |
-| `stdp` | Nonnegative `measured_pressure` in `mbar` divided by 100. |
-
-The pressure conversion follows automaid's approximation: 100 mbar = 1 dbar
-corresponds to approximately one metre of MERMAID receiver (station) depth.
-Thus `stdp = measured_pressure / 100` describes the submerged station, in metres
-positive downward. It uses no density model, latitude correction, or additional
-atmospheric-pressure correction, and does not reconstruct a depth trajectory.
-This package does not supply earthquake-source metadata or populate `evla`,
-`evlo`, `evel`, or `evdp`. The [coordinate convention](obspy-association.md#adopted-sea-level-reference)
-defines the vertical-reference limits.
-
-Missing pressure is accepted only for source quality `D` (REQ).
-`stdp` is then SAC undefined: -12345 in the stored numeric header, `None`
-through `SACTrace`, and absent from `stats.sac` when read as an ObsPy Trace.
-Missing DET pressure raises. Present pressure must have valid mbar units even
-for REQ. Downloaded MiniSEED quality never supplies this exception or a depth.
-Other rows and independent SAC files never fill missing values.
-
-For `anchor_segment`, the anchor's available geographic values apply to the entire
-window using the unchanged anchor geography. Source fields retain
-their original meanings. Subsequent trimming, merging, or resampling does not
-refresh the headers or revalidate association.
+The [association API](../docs/associate.md#sac-headers) defines the station-field
+mapping and missing-depth convention. The [SAC tutorial](../tutorials/04_write-sac.md)
+demonstrates writing with ObsPy.
 
 ## Writing and precision
 
@@ -82,7 +47,7 @@ without a GeoCSV mapping. Compare absolute sample times rather than requiring
 the same split between reference-time fields and `b`.
 
 See [fixture provenance](../data/fixtures/schema-1.0.0-rc3/README.md) for sampled
-product coverage and [open questions](open-questions.md#deferred-workflows-and-mappings)
+product coverage and [open questions](../notes/open-questions.md#deferred-workflows-and-mappings)
 for deferred mappings. The read-only source reference is ObsPy commit
 `50033e1daf95233cd4f30e95a49c37fd50be2ccd`, especially
 [conversion](https://github.com/obspy/obspy/blob/50033e1daf95233cd4f30e95a49c37fd50be2ccd/obspy/io/sac/util.py)

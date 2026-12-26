@@ -42,8 +42,9 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         Tables returned by ``read``, retaining source indices and immutable
         ``frame.attrs["geocsv"]`` metadata. May span datasets and files. Matching
         requires complete SNCL, timezone-aware starts, sample counts, and rates
-        in ``hertz``. Known blank source location is exactly two literal spaces. Coordinates require latitude
-        and longitude in ``degrees_north`` and ``degrees_east``.
+        in ``hertz``. Known blank source location is exactly two literal spaces.
+        Coordinates require latitude and longitude in ``degrees_north``
+        and ``degrees_east``.
     time_tolerance : float, optional
         Inclusive absolute start/containment tolerance in seconds. Default 0.001
         is 1 millisecond; zero requires exact times. Must be finite and nonnegative.
@@ -55,8 +56,8 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         raise, even if one passes standard matching. No waveform merge is performed.
     create_sac_header : bool, optional
         Default False leaves ``stats.sac`` untouched. True requires it to be absent
-        and creates ObsPy's fresh SAC baseline plus ``stla``, ``stlo``, ``stel``,
-        and ``stdp`` where supplied by the schema. Station depth is
+        and creates ObsPy's fresh SAC baseline plus ``stla``, ``stlo``, and
+        ``stdp`` from the matched record. Station depth is
         approximately ``measured_pressure / 100`` metres positive downward
         for rc3, with pressure in mbar. Earthquake-source ``ev*`` fields are not populated.
         Missing pressure is allowed only for source data_quality D, leaving
@@ -88,10 +89,10 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     Notes
     -----
     Standard matches require start/count agreement and rates within 0.00001 Hz.
-    Source DataQuality and waveform quality are retained independently, without
+    Source ``data_quality`` and MiniSEED quality are retained independently, without
     filtering matches. Later processing does not refresh the association snapshot.
     Matching rules, report fields, and projection conventions are documented at:
-    https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/obspy-association.md
+    https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/associate.md
     """
     try:
         from ._associate import associate as _associate

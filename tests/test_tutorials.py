@@ -196,7 +196,7 @@ def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, reque
         assert all("sac" in trace.stats for trace in namespace["stream"])
     if operation == "fetch":
         assert namespace["downloads"][0].provenance.testing_only is True
-        assert namespace["records"]["station"].eq("P0006").all()
+        assert namespace["table"]["station"].eq("P0006").all()
         saved = namespace["saved"]
         assert [item.provenance.instrument_id for item in saved] == ["P0006", "P0045"]
         assert all(item.path.is_file() for item in saved)

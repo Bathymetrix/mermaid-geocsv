@@ -14,7 +14,7 @@ Read and follow the shared MERMAID AGENTS before changing this repository. If
 they cannot be located or read, stop and notify the user before making
 changes. If instructions conflict, this file takes precedence.
 
-`docs/format-spec.md` defines the implemented payload schema. Keep public
+`reference/format-spec.md` defines the implemented payload schema. Keep public
 references, tests and tutorials synchronized with verified behavior.
 
 ## Repository Scope
@@ -47,7 +47,7 @@ Optional SAC projections populate only
 
 Repository ethos: **simple rules, clear projections, and no surprise side effects**.
 Before changing association or describing ObsPy's main Stats attributes, consult
-`docs/obspy-stats-reference.md`, which records the relevant supplied source.
+`reference/obspy-stats-reference.md`, which records the relevant supplied source.
 Keep the ten core defaults distinct from optional namespaces and processing
 history; `_add_processing_info` is a decorator, not a core Stats field.
 
@@ -131,7 +131,7 @@ and fallback types `"anchor_segment"`; never change raw anchor row values.
 Association is a nested AttribDict report with a fresh waveform snapshot,
 chronological source coverage descriptions/ranges, signed waveform-start offset,
 and maximum measured grid/rate differences. Follow the schema in
-`docs/obspy-association.md`; do not store input tolerances or a segment ordinal.
+`reference/association-details.md`; do not store input tolerances or a segment ordinal.
 Association provenance is guaranteed only in the in-memory attachment at initial
 association. Users may write sidecars in any format; package-managed sidecar
 writing, schemas and persistence guarantees are outside the v1 scope.
@@ -171,7 +171,7 @@ to SAC storage precision. Expect uncalibrated input; instrument correction,
 response removal and counts-to-pressure calibration are outside repository scope.
 Preserve association-time waveform sample count
 separately from raw source SampleCount so publisher verification can detect later length changes.
-Keep deferred mappings in `docs/open-questions.md`; do not
+Keep deferred mappings in `notes/open-questions.md`; do not
 reserve an unimplemented argument in the current associator.
 
 ### Automaid Source Reference
@@ -183,9 +183,9 @@ unless the user separately and explicitly requests those changes.
 
 ### Hosting workflow and related repositories
 
-Read `docs/hosting.md` and the publisher's `docs/geocsv/contract.md` for the
-canonical ownership and download agreement. Inspect adjacent implementations
-before cross-repository changes. The consumer owns scientific APIs; the
+Read the publisher's `docs/geocsv/contract.md` for the canonical ownership
+and download agreement. Consult the site's `docs/geocsv-hosting.md` for deployment
+status. Inspect adjacent implementations before cross-repository changes. The consumer owns scientific APIs; the
 publisher owns exhaustive validation, report schema, gating, transfer, latest
 activation and local archive recording. The site owns only read-only serving,
 listings, landing pages and infrastructure. Do not duplicate association or
@@ -264,7 +264,7 @@ not compatibility targets. Do not reproduce their incidental limitations.
 
 ## Naming and Public Interface
 
-`docs/format-spec.md` is the payload authority. Producer source precedence and
+`reference/format-spec.md` is the payload authority. Producer source precedence and
 clock behavior are documented in `../automaid/docs/geocsv.md` and its clock
 matrix. Keep all four repositories synchronized before suggesting commit messages.
 Only MERMAID GeoCSV 1.0.0-rc3 is supported. Preserve literal two-space waveform
@@ -312,13 +312,14 @@ environment. This is a possible future direction, not a committed roadmap or
 authorization to add sibling packages, shared infrastructure or a metapackage.
 
 The intended public Python API is deliberately small and must be documented.
-`geocsv.associate(waveforms, records, *, time_tolerance=0.001,
+`geocsv.associate(waveforms, tables, *, time_tolerance=0.001,
 allow_first_segment=False, create_sac_header=False)` attaches uniquely matched station metadata to an ObsPy Trace
 or Stream in place and returns `None`. ObsPy remains an optional dependency,
 loaded only when association is called. Keep the matching implementation
 private and preserve the scientific contract above.
 `geocsv.read(...)` returns a list of typed pandas `DataFrame` objects, one per
-supported MERMAID dataset, including for a single-dataset file. This return
+supported MERMAID dataset, including for a single-dataset file. Use **table** for a DataFrame and
+**record** for an individual GeoCSV data row. This return
 shape does not promise arbitrary GeoCSV schema support. Preserve GeoCSV-specific
 metadata under the single key `frame.attrs["geocsv"]` on each table as one
 immutable, documented metadata value, including the resolved absolute path

@@ -44,15 +44,15 @@ association fixture inventory.
 
 ## Association and archive quality
 
-Keep `trace.stats.geocsv.DataQuality` and
+Keep `trace.stats.geocsv.data_quality` and
 `trace.stats.mseed.dataquality` as independent evidence. Association neither
 rewrites them nor requires equality. Complete SNCL, time, count, rate, and
-coverage follow the [association reference](obspy-association.md).
+coverage follow the [association reference](../docs/associate.md).
 
 Preserved [EarthScope responses](../data/fixtures/P0006/waveforms/README.md)
 have quality M while their original DET files have Q. M alone does not prove
 that a waveform combines acquisitions or identify overlap precedence.
 Requested products can also return M. Any proposed quality-based matching or
 lineage reconstruction needs independent source and archive evidence.
-Instrument-generation timing claims, raw-buffer rates, and incomplete
-citations remain [open questions](open-questions.md#instrument-and-product-evidence).
+See [open questions](../notes/open-questions.md#association-scientific-questions)
+for unresolved archive segmentation and overlap lineage.

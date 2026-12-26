@@ -82,7 +82,7 @@ class GeoCSVMetadata:
     Resolution describes source notation, not clock accuracy. Metadata is
     guaranteed on freshly parsed frames; pandas transformations may discard it.
     See the reader specification for metadata and format details:
-    https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/reader-spec.md
+    https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/read.md
     """
 
     source_path: Path | None
@@ -189,10 +189,10 @@ def read(
 
     Returns
     -------
-    frames : list of pandas.DataFrame
-        One typed table per file, in source order. Batches are flattened in
-        result order. Each file has a zero-based ``source_index``. Original column names and duplicate
-        timestamps are retained. Immutable ``GeoCSVMetadata`` is stored at
+    tables : list of pandas.DataFrame
+        One typed table per file, in input order. Each table has a zero-based
+        ``source_index`` counting data records. Original column names and
+        duplicate timestamps are retained. Immutable ``GeoCSVMetadata`` is stored at
         ``frame.attrs["geocsv"]`` on each freshly parsed frame.
 
     Raises
@@ -216,7 +216,7 @@ def read(
     -----
     All datasets are loaded into memory. Supported syntax, missing values,
     datetime handling, and metadata guarantees are defined in the specification:
-    https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/reader-spec.md
+    https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/read.md
     """
     if isinstance(source, (list, tuple)):
         if any(not isinstance(item, GeoCSVFetchResult) for item in source):
