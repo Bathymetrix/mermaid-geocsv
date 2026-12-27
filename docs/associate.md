@@ -4,7 +4,10 @@
 attaches MERMAID receiver metadata in place to a MiniSEED-derived ObsPy
 `Trace` or `Stream` and returns `None`. Install the
 [ObsPy extra](installation.md#optional-obspy-support). Supply the list of tables
-returned by [read](read.md), with source indices and metadata intact.
+returned by [read](read.md), with source indices and metadata intact. Filtering
+and sorting are supported when they preserve the original `source_index`
+labels and name. Resetting the index with `reset_index(drop=True)` raises
+`ValueError` for a table with waveform rows.
 
 ## Matching
 

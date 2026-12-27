@@ -169,21 +169,20 @@ def test_duplicate_empty_location_rows_fail_source_preflight(tables):
 
 
 def test_same_identity_and_time_with_different_counts_can_be_unique(tables):
-    tables[0].loc[9] = tables[0].loc[1]
-    tables[0].loc[9, 'sample_count'] = 8
+    tables[0].loc[7, 'derived_time'] = tables[0].loc[1, 'derived_time']
     tr = trace()
     associate(tr, tables)
     assert tr.stats.geocsv.source_index == 1
     tr = trace()
-    tr.data = np.arange(8, dtype=np.float32)
+    tr.data = np.arange(6, dtype=np.float32)
     associate(tr, tables)
-    assert tr.stats.geocsv.source_index == 9
+    assert tr.stats.geocsv.source_index == 7
 
 
 def test_all_matches_preflight_before_coordinate_projection(tables):
     tables[0].loc[1, 'estimated_latitude'] = pd.NA
-    tables[0].loc[9] = tables[0].loc[2]
-    tables[0].loc[9, 'derived_time'] += pd.Timedelta(nanoseconds=1)
+    tables[0].loc[8] = tables[0].loc[2]
+    tables[0].loc[8, 'derived_time'] += pd.Timedelta(nanoseconds=1)
     stream = obspy.Stream([trace(), trace('SYN02')])
     before = [tr.copy() for tr in stream]
     with pytest.raises(ValueError, match=r'ambiguous \(2 matches\)'):

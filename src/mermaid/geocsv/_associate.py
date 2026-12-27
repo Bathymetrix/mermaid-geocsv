@@ -265,6 +265,18 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
             raise ValueError(f"waveform dataset {dataset_index} lacks columns {sorted(missing)}")
         if not isinstance(metadata, GeoCSVMetadata) or metadata.schema_version != _SCHEMA_VERSION:
             raise ValueError(f"dataset {dataset_index} lacks geocsv.read provenance")
+        source_indices = table.index
+        if (source_indices.name != "source_index"
+                or not pd.api.types.is_integer_dtype(source_indices.dtype)
+                or not source_indices.is_unique):
+            raise ValueError(
+                f"dataset {dataset_index} ({_source_name(metadata)}): source_index must be "
+                "the original unique integer index. Preserve it when filtering or sorting.")
+        for source_index in source_indices:
+            if source_index not in metadata.line_numbers:
+                raise ValueError(
+                    f"dataset {dataset_index} ({_source_name(metadata)}): source_index "
+                    f"{source_index!r} is absent from the GeoCSV source line map")
         if metadata.field_units.get("sample_rate") != "hertz":
             raise ValueError(f"dataset {dataset_index}: sample_rate requires declared units hertz")
         reserved = {"source_index", "source_line", "dataset_index", "metadata",

@@ -113,6 +113,44 @@ def test_clipped_earthscope_response_association_and_sac_export(tmp_path):
     np.testing.assert_array_equal(waveform.data, before_export.data)
 
 
+@pytest.mark.parametrize("transform, message", [
+    pytest.param(lambda table: table.reset_index(drop=True), "unique integer",
+                 id="reset-index"),
+    pytest.param(lambda table: pd.concat([table], ignore_index=True), "unique integer",
+                 id="concat-ignore-index"),
+    pytest.param(lambda table: table.loc[[237, 0, 0]], "unique integer",
+                 id="duplicate-index"),
+    pytest.param(lambda table: table.set_axis(table.index.astype("float64")), "unique integer",
+                 id="float-index"),
+    pytest.param(lambda table: table.reindex([237, 999999]), "999999.*source line map",
+                 id="reindex-unknown-label"),
+])
+def test_invalid_source_index_fails_before_attachment(transform, message):
+    table, = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
+    waveform, = obspy.read(str(FIXTURE / MANIFEST["originals"][0]["mseed"]["path"]))
+    before = waveform.copy()
+
+    with pytest.raises(ValueError, match=f"source_index.*{message}") as exc:
+        geocsv.associate(waveform, [transform(table.loc[[237, 0]])], create_sac_header=True)
+
+    assert "dataset 0" in str(exc.value) and "P0006.csv" in str(exc.value)
+    assert waveform.stats == before.stats
+    np.testing.assert_array_equal(waveform.data, before.data)
+
+
+def test_filtered_and_sorted_table_preserves_source_citations():
+    table, = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
+    waveform, = obspy.read(str(FIXTURE / MANIFEST["originals"][0]["mseed"]["path"]))
+    subset = table.loc[[237, 238]].sort_index(ascending=False)
+
+    geocsv.associate(waveform, [subset])
+
+    attached = waveform.stats.geocsv
+    assert (attached.source_index, attached.source_line) == (237, 252)
+    segment, = attached.association.coverage_segments
+    assert (segment.source_index, segment.source_line) == (237, 252)
+
+
 @pytest.mark.parametrize("source_code,trace_code", [("40", "40"), ("  ", "")])
 def test_associate_preserves_literal_location_codes_from_parsed_payload(source_code, trace_code):
     lines = (PRODUCER_FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)
@@ -132,6 +170,7 @@ def test_associate_preserves_literal_location_codes_from_parsed_payload(source_c
     geocsv.associate(trace, tables, create_sac_header=True)
     assert trace.stats.geocsv.location == source_code
     assert trace.stats.geocsv.type == "waveform"
+    assert trace.stats.geocsv.source_index == 0
     assert trace.stats.geocsv.source_filename == record["source_filename"]
     assert pd.isna(trace.stats.geocsv.measured_hdop)
     assert pd.isna(trace.stats.geocsv.measured_vdop)

@@ -16,9 +16,9 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
   **Disposition.** Receiver metadata describe the first sample of the matched source segment. Last-sample disagreement remains a diagnostic for strict matches under the documented acceptance rule. [Association report and grid diagnostics](../reference/association-details.md#association-report)
 
-- [ ] **High — A routine pandas operation silently falsifies row citations.** Filtering to P0006 row 237 and calling `reset_index(drop=True)` preserved `table.attrs["geocsv"]`. Association then reported source index **0**, physical line **15**, for metadata actually read from line **252**. The API requires callers to preserve source indices. It accepts this operation and emits a plausible citation.
+- [x] **Fixed in 0.31.2 — A routine pandas operation could silently falsify row citations.** Filtering to P0006 row 237 and calling `reset_index(drop=True)` preserved `table.attrs["geocsv"]`. Association then reported source index **0**, physical line **15**, for metadata actually read from line **252**.
 
-  **Minimal fix.** Preflight a uniquely indexed, integer `source_index` with an entry in the source line map for each waveform row. Reject the usual index-reset case while accepting filtering and sorting that preserve original indices. Document that those checks cannot authenticate arbitrary edits to DataFrame values. [`_associate.py`, `associate` preflight](../src/mermaid/geocsv/_associate.py#L253) · [Attachment construction](../src/mermaid/geocsv/_associate.py#L448)
+  **Verification.** Association now requires a unique integer index named `source_index` for each table with waveform rows and checks every label against that table's source line map. The P0006 regressions reject reset, duplicated, non-integer, and unknown labels. Filtering and sorting with preserved labels still cite row **237**, line **252**. [Association preflight](../src/mermaid/geocsv/_associate.py#L268) · [P0006 regressions](../tests/test_associate_real_waveforms.py#L116)
 
 - [ ] **High — An interrupted manifest write can make a valid fetch fail on every retry.** The manifest is written directly at its final path. A simulated write persisted 10 bytes and raised `OSError`. The next fetch of the same release raised `FileExistsError`. Concurrent clients can also encounter an incomplete manifest or lose the publish race even when their bytes agree.
 
@@ -48,7 +48,7 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
 **344 tests passed** against the checkout and **344 passed** against a wheel built from the reviewed revision `01b65678c8cf463d0509870fb37eef1f01924981`, using Python 3.14.3 and ObsPy 1.5.1. The read-only ObsPy source reference was `50033e1daf95233cd4f30e95a49c37fd50be2ccd`. Existing tests cover unsorted rows, duplicate and ambiguous matches, inclusive start tolerance, missing coordinates, batch validation before mutation, and the saved EarthScope response.
 
-Following the byte verification fix in 0.31.1, **346 tests passed** against the updated checkout and **346 passed** against a locally built wheel.
+Following the byte verification fix in 0.31.1, **346 tests passed** against the updated checkout and **346 passed** against a locally built wheel. Following the source index guard in 0.31.2, **352 tests passed** against the checkout.
 
 Association uses the producer’s corrected first-sample epoch and does no interpolation, extrapolation, or waveform retiming. The coordinate mapping uses receiver latitude and longitude in degrees, with approximate station depth in metres positive downward from waveform pressure. The frozen December 23 testing report records **43,363 passing original MiniSEED/SAC pairs** across 103 instruments. The report is bound to an earlier consumer commit and the testing snapshot. The audit checked its manifest binding. A full-corpus rerun on the reviewed wheel remains pending. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/evidence.md#december-23-csv-testing-publication)
 
@@ -59,5 +59,5 @@ Association uses the producer’s corrected first-sample epoch and does no inter
 ### Release checklist
 
 - [x] **Verify strict matching on the P0006 examples.** Default association rejected the combined window and selected row 237 when the trimmed trace matched that row’s SNCL, start, count, and rate.
-- [ ] **Protect source citations and fetch recovery.** Reject lost source indices and make interrupted and concurrent fetches safe to retry.
+- [ ] **Make interrupted and concurrent fetches safe to retry.** Publish complete manifests atomically and verify files created by concurrent clients.
 - [ ] **Run the exact release wheel against the frozen corpus and the paper’s analysis workflow.** Record first- and last-sample SAC read-back error under the actual reader settings, and preserve anchor and coverage evidence for any combined waveform used in a result. Describe `single_segment` in the paper as a unique metadata match.

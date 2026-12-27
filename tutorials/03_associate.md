@@ -52,6 +52,10 @@ sample count, and agreeing sample rate, with starts within 1 ms. A missing
 or ambiguous match raises an error. For another attempt, reread the MiniSEED:
 association requires fresh `stats.geocsv` and `stats.coordinates` destinations.
 
+Keep the original `source_index` when filtering or sorting the GeoCSV table
+for association. An index reset such as `reset_index(drop=True)` removes the
+source row labels and causes association to raise.
+
 These small GeoCSV subsets are demonstration fixtures. Use complete histories
 for research; omitted rows could affect uniqueness. See the
 [rc3 subset provenance](../data/fixtures/schema-1.0.0-rc3/README.md)

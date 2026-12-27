@@ -68,11 +68,17 @@ data_quality is retained independently from MiniSEED quality and does not
 filter or disambiguate matches. See the [data-quality reference](mermaid-data-quality.md)
 for DET Q, REQ D, raw-buffer R, and legacy archive M distinctions.
 
-Before matching, source preflight rejects invalid identities in any GeoCSV
-`waveform` row and duplicate complete SNCL/UTC-start/count/rate keys across
-supplied datasets. Different counts can disambiguate the same
-SNCL/start. Missing or timezone-naive starts are ineligible candidates;
-diagnostics identify skipped rows when no unique match can be made.
+Before matching, each supplied table with waveform rows must have a unique
+integer index named `source_index`. Every index label in the table must
+exist in that table's original source line map. Filtering and sorting can
+preserve these labels. Keep the original row values and labels for citations
+back to the source file.
+
+Source preflight also rejects invalid identities in any GeoCSV `waveform`
+row and duplicate complete SNCL/UTC-start/count/rate keys across supplied
+datasets. Different counts can disambiguate the same SNCL/start. Missing or
+timezone-naive starts are ineligible candidates. Diagnostics identify skipped
+rows when no unique match can be made.
 
 Event lookup groups complete SNCL and sorts UTC starts once per call. Every
 trace must then resolve to one eligible row under the actual tolerance,
