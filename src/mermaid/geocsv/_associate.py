@@ -1,6 +1,7 @@
 """Match waveform-acquisition records and project MERMAID station metadata."""
 
 from bisect import bisect_left, bisect_right
+from datetime import datetime
 from decimal import Context, Decimal, InvalidOperation, ROUND_HALF_EVEN, localcontext
 from math import isfinite
 
@@ -9,6 +10,7 @@ from obspy.core.util import AttribDict
 from obspy.io.sac import SACTrace
 import numpy as np
 import pandas as pd
+from pandas.api.types import is_float, is_integer
 
 from ._read import GeoCSVMetadata, _SCHEMA_VERSION
 
@@ -31,6 +33,18 @@ def _invalid_identity_fields(codes, *, source=False):
     return [field for field, code in zip(IDENTITY, codes)
             if not isinstance(code, str)
             or (not code.strip() and not (field == "location" and code == ("  " if source else "")))]
+
+
+def _invalid_timing_fields(time, count, rate):
+    """Return problems with the timing and sampling parts of a waveform key."""
+    problems = []
+    if not isinstance(time, datetime) or time.tzinfo is None or time.utcoffset() is None:
+        problems.append("derived_time must be a timezone-aware datetime")
+    if not is_integer(count) or count <= 0:
+        problems.append("sample_count must be a positive integer")
+    if not (is_float(rate) or is_integer(rate)) or not isfinite(rate) or rate <= 0:
+        problems.append("sample_rate must be finite and positive")
+    return problems
 
 
 def _coordinates(trace, record, metadata):
@@ -91,12 +105,8 @@ def _sample_offset_ns(sample_index, rate):
 
 
 def _source_last_sample_ns(time_ns, record):
-    """Return last-sample UTC nanoseconds, or None for unusable count/rate."""
+    """Return last-sample UTC nanoseconds for a validated waveform row."""
     count, rate = record["sample_count"], record["sample_rate"]
-    if (pd.isna(count) or not isfinite(float(count)) or count <= 0
-            or not float(count).is_integer() or pd.isna(rate)
-            or not isfinite(float(rate)) or rate <= 0):
-        return None
     return time_ns + _sample_offset_ns(int(count) - 1, Decimal(str(rate)))
 
 
@@ -113,13 +123,13 @@ def _overlapping_events(trace, datasets, tolerance_ns):
         indexed = event_index.get(sncl)
         if indexed is None:
             continue
-        event_table, timed_records, timed_times, _, latest_ends = indexed
+        event_table, timed_records, timed_times, latest_ends = indexed
         first = bisect_left(latest_ends, trace.stats.starttime.ns - tolerance_ns)
         last = bisect_right(timed_times, trace.stats.endtime.ns + tolerance_ns)
         for time_ns, record_index in timed_records[first:last]:
             record = event_table.loc[record_index]
             end_ns = _source_last_sample_ns(time_ns, record)
-            if end_ns is not None and end_ns < trace.stats.starttime.ns - tolerance_ns:
+            if end_ns < trace.stats.starttime.ns - tolerance_ns:
                 continue
             yield dataset_index, record_index, record, metadata
 
@@ -188,12 +198,7 @@ def _validate_coverage(trace, overlapping):
         context = (f"{trace.id}: source coverage "
                    f"{_record_context(dataset_index, record_index, metadata)}")
         count, source_rate = record["sample_count"], record["sample_rate"]
-        if (pd.isna(count) or not isfinite(float(count)) or count <= 0
-                or not float(count).is_integer()):
-            raise ValueError(f"{context}: requires a positive integer sample_count")
-        if (pd.isna(source_rate) or not isfinite(float(source_rate))
-                or float(source_rate) <= 0
-                or not trace.stats.sampling_rate - SAMPLE_RATE_TOLERANCE_HZ
+        if (not trace.stats.sampling_rate - SAMPLE_RATE_TOLERANCE_HZ
                 <= float(source_rate)
                 <= trace.stats.sampling_rate + SAMPLE_RATE_TOLERANCE_HZ):
             raise ValueError(f"{context}: incompatible sample_rate={source_rate}")
@@ -313,57 +318,54 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         for sncl, identity_table in event_table.groupby(list(IDENTITY), sort=False, dropna=False):
             invalid = _invalid_identity_fields(sncl, source=True)
             if invalid:
+                source_lines = [metadata.line_numbers[index] for index in identity_table.index]
                 raise ValueError(
                     f"{_source_name(metadata)}, dataset {dataset_index}, rows "
-                    f"{list(identity_table.index)}: invalid event identity fields {invalid}; "
+                    f"{list(identity_table.index)}, source lines {source_lines}: "
+                    f"invalid event identity fields {invalid}; "
                     "network, station, channel require nonempty strings; location "
                     "requires a nonempty code or two literal spaces")
             # Compare the defined source blank code without rewriting either identity.
             sncl = tuple("" if field == "location" and code == "  " else code
                          for field, code in zip(IDENTITY, sncl))
-            timed_records, incomplete_records = [], []
+            timed_records = []
             for record_index, record in identity_table.iterrows():
                 time = record["derived_time"]
-                if pd.isna(time) or pd.Timestamp(time).tzinfo is None:
-                    incomplete_records.append((record_index,
-                                            "missing or timezone-naive derived_time; row is ineligible"))
-                    continue
+                count, source_rate = record["sample_count"], record["sample_rate"]
+                source = _record_context(dataset_index, record_index, metadata)
+                invalid = _invalid_timing_fields(time, count, source_rate)
+                if invalid:
+                    raise ValueError(f"invalid waveform matching key {source}: {', '.join(invalid)}")
                 time_ns = _timestamp_ns(time)
-                count, source_rate = record['sample_count'], record['sample_rate']
-                if (not pd.isna(count) and isfinite(float(count)) and count > 0
-                        and float(count).is_integer() and not pd.isna(source_rate)
-                        and isfinite(float(source_rate)) and source_rate > 0):
-                    key = (sncl, time_ns, int(count), float(source_rate))
-                    source = _record_context(dataset_index, record_index, metadata)
-                    if key in seen_events:
-                        end_ns = _source_last_sample_ns(time_ns, record)
-                        affected = [
-                            f"trace {index} {trace.id} at {trace.stats.starttime} "
-                            f"through {trace.stats.endtime}"
-                            for index, trace in enumerate(traces)
-                            if tuple(trace.stats[name] for name in IDENTITY) == sncl
-                            and time_ns - tolerance_ns <= trace.stats.starttime.ns
-                            <= end_ns + tolerance_ns]
-                        raise ValueError(
-                            f"ambiguous duplicate GeoCSV event rows for SNCL {sncl}, "
-                            f"UTC derived_time={pd.Timestamp(time).tz_convert('UTC').isoformat()}, "
-                            f"sample_count={count}, sample_rate={source_rate}: "
-                            f"(source, dataset, source_index) {seen_events[key]} and {source}; "
-                            f"affected traces: {affected}; source line numbers are one-based "
-                            "physical starting lines. Quality and coordinates do not "
-                            "disambiguate matching keys. No anchor was chosen; resolve "
-                            "the source ambiguity or fill headers manually outside "
-                            "geocsv.associate")
-                    seen_events[key] = source
+                key = (sncl, time_ns, int(count), float(source_rate))
+                if key in seen_events:
+                    end_ns = _source_last_sample_ns(time_ns, record)
+                    affected = [
+                        f"trace {index} {trace.id} at {trace.stats.starttime} "
+                        f"through {trace.stats.endtime}"
+                        for index, trace in enumerate(traces)
+                        if tuple(trace.stats[name] for name in IDENTITY) == sncl
+                        and time_ns - tolerance_ns <= trace.stats.starttime.ns
+                        <= end_ns + tolerance_ns]
+                    raise ValueError(
+                        f"ambiguous duplicate GeoCSV event rows for SNCL {sncl}, "
+                        f"UTC derived_time={pd.Timestamp(time).tz_convert('UTC').isoformat()}, "
+                        f"sample_count={count}, sample_rate={source_rate}: "
+                        f"(source, dataset, source_index) {seen_events[key]} and {source}; "
+                        f"affected traces: {affected}; source line numbers are one-based "
+                        "physical starting lines. Quality and coordinates do not "
+                        "disambiguate matching keys. No anchor was chosen; resolve "
+                        "the source ambiguity or fill headers manually outside "
+                        "geocsv.associate")
+                seen_events[key] = source
                 timed_records.append((time_ns, record_index))
             timed_records.sort()
             timed_times = tuple(item[0] for item in timed_records)
             latest_ends = []
             for time_ns, record_index in timed_records:
                 end_ns = _source_last_sample_ns(time_ns, identity_table.loc[record_index])
-                latest_ends.append(max(end_ns if end_ns is not None else time_ns,
-                                       latest_ends[-1] if latest_ends else time_ns))
-            event_index[sncl] = (identity_table, timed_records, timed_times, incomplete_records, latest_ends)
+                latest_ends.append(max(end_ns, latest_ends[-1] if latest_ends else time_ns))
+            event_index[sncl] = (identity_table, timed_records, timed_times, latest_ends)
         datasets.append((dataset_index, event_index, metadata))
 
     associations = []
@@ -385,28 +387,22 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         if np.ma.is_masked(trace.data):
             raise ValueError(f"trace {trace_index} {trace.id}: masked gaps prevent "
                              "contiguous segment association")
-        matches, candidates, incomplete_events = [], [], []
+        matches, candidates = [], []
         trace_time_ns = trace.stats.starttime.ns
         for dataset_index, event_index, metadata in datasets:
             indexed = event_index.get(sncl)
             if indexed is None:
                 continue
-            event_table, timed_records, timed_times, incomplete_records, _ = indexed
-            incomplete_events.extend({
-                "source": _source_name(metadata), "dataset": dataset_index,
-                "source_index": record_index, "reason": reason,
-            } for record_index, reason in incomplete_records)
+            event_table, timed_records, timed_times, _ = indexed
             first = bisect_left(timed_times, trace_time_ns - tolerance_ns)
             last = bisect_right(timed_times, trace_time_ns + tolerance_ns)
             for _, record_index in timed_records[first:last]:
                 record = event_table.loc[record_index]
                 count, source_rate = record["sample_count"], record["sample_rate"]
                 reasons = []
-                if pd.isna(count) or count != trace.stats.npts:
+                if count != trace.stats.npts:
                     reasons.append(f"sample_count={count} differs from npts={trace.stats.npts}")
-                rate_ok = (not pd.isna(source_rate) and isfinite(float(source_rate))
-                           and float(source_rate) > 0
-                           and rate - SAMPLE_RATE_TOLERANCE_HZ <= float(source_rate)
+                rate_ok = (rate - SAMPLE_RATE_TOLERANCE_HZ <= float(source_rate)
                            <= rate + SAMPLE_RATE_TOLERANCE_HZ)
                 if not rate_ok:
                     reasons.append(f"sample_rate={source_rate} incompatible with {rate} Hz")
@@ -425,8 +421,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                 dataset_index, record_index, record, metadata = match
                 source_ns = _timestamp_ns(record["derived_time"])
                 end_ns = _source_last_sample_ns(source_ns, record)
-                if (end_ns is not None and source_ns - tolerance_ns
-                        <= trace_time_ns <= end_ns + tolerance_ns):
+                if source_ns - tolerance_ns <= trace_time_ns <= end_ns + tolerance_ns:
                     anchors.append(match)
             if len(anchors) > 1:
                 contexts = [dict(_record_context(item[0], item[1], item[3]),
@@ -465,8 +460,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                 f"through {trace.stats.endtime}: {outcome}; "
                 f"required npts={trace.stats.npts}, rate={rate} Hz "
                 f"within {SAMPLE_RATE_TOLERANCE_HZ} Hz; "
-                f"SNCL/time candidates (source, dataset, source_index, line, reasons): {candidates}; "
-                f"incomplete event rows (source, dataset, source_index, reason): {incomplete_events}")
+                f"SNCL/time candidates (source, dataset, source_index, line, reasons): {candidates}")
             continue
         if ranges is None:
             ranges = [(matches[0], 0, 0, trace.stats.npts)]

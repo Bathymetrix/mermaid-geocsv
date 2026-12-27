@@ -11,6 +11,10 @@ labels and name. Resetting the index with `reset_index(drop=True)` raises
 
 ## Matching
 
+Before matching, association checks the key of every GeoCSV `waveform` row
+in the supplied tables. Missing or invalid SNCL, start time, sample count,
+or sample rate raises `ValueError` with the source row and line.
+
 - **Original segments.** Each trace must match exactly one GeoCSV `waveform` row
   by complete station, network, channel, and location (SNCL), corrected
   first-sample time, sample count, and sample rate. Two literal spaces in

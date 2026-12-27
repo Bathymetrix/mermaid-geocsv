@@ -32,9 +32,9 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
   **Verification.** Association now converts source timestamps in their native pandas units to Python integer nanoseconds and uses integer bounds for both matching modes. Sample timing calculations use a fixed local Decimal context. Synthetic traces in 1600 and 2300 match exactly, including when the source table is displayed in a non-UTC timezone. The P0006 strict and anchor associations produce the same reports under reduced caller precision. A fractional-nanosecond tolerance still excludes offsets past the inclusive limit. [Timestamp conversion](../src/mermaid/geocsv/_associate.py#L80) · [P0006 Decimal regression](../tests/test_associate_real_waveforms.py#L24)
 
-- [ ] **Medium — Edited waveform rows with invalid start times can be skipped silently.** The reader rejects missing and timezone-naive waveform starts. After parsing, a caller can edit `derived_time` while retaining the original GeoCSV provenance. Removing P0006 row 238’s start still allowed the same-SNCL DET trace to attach row 237 without a warning. The result cannot establish whether the skipped row would have affected the match. This skip is documented and is tested when another row matches and when no match exists.
+- [x] **Fixed in 0.31.5 — Edited waveform rows with invalid matching keys could be skipped silently.** The reader rejects missing and timezone-naive waveform starts. After parsing, removing P0006 row 238’s start still allowed the same-SNCL DET trace to attach row 237 without a warning.
 
-  **Minimal fix.** For waveform rows with the SNCL of a supplied trace, raise on missing or timezone-naive starts before matching. Include the source, row index, and physical line. Update the association reference and the existing tests if the policy changes. [`_associate.py`, `associate`](../src/mermaid/geocsv/_associate.py#L294) · [Association rules](../reference/association-details.md#matching-original-traces) · [Existing tests](../tests/test_associate.py#L244)
+  **Verification.** Association validates complete SNCL, timezone-aware start, positive integer count, and finite positive rate for every waveform row before matching. Errors identify the source, record index, and physical line and leave the batch unchanged. Regressions cover the edited P0006 row in both modes and malformed keys in rows from an unrelated station. Full schema validation stays in `read`. [Association rules](../reference/association-details.md#matching-original-traces) · [Malformed-key regressions](../tests/test_associate.py#L245)
 
 - [ ] **Medium — A finite pressure value can produce an infinite SAC depth.** The parser accepted a malformed but finite `1e41` mbar waveform pressure. Association projected `1e39` m and ObsPy wrote `stdp=inf` with a warning.
 
@@ -51,6 +51,8 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 Following the byte verification fix in 0.31.1, **346 tests passed** against the updated checkout and **346 passed** against a locally built wheel. Following the source index guard in 0.31.2, **352 tests passed** against the checkout.
 
 Following the atomic manifest fix in 0.31.3, **357 tests passed** against the checkout. Following the timestamp arithmetic fix in 0.31.4, **362 tests passed**.
+
+Following the matching-key preflight in 0.31.5, **371 tests passed** against the checkout.
 
 Association uses the producer’s corrected first-sample epoch and does no interpolation, extrapolation, or waveform retiming. The coordinate mapping uses receiver latitude and longitude in degrees, with approximate station depth in metres positive downward from waveform pressure. The frozen December 23 testing report records **43,363 passing original MiniSEED/SAC pairs** across 103 instruments. The report is bound to an earlier consumer commit and the testing snapshot. The audit checked its manifest binding. A full-corpus rerun on the reviewed wheel remains pending. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/evidence.md#december-23-csv-testing-publication)
 

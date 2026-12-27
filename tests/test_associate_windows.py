@@ -186,7 +186,7 @@ def test_later_merged_count_failure_leaves_entire_batch_unchanged(tables):
 
 
 @pytest.mark.parametrize('problem', ['one_extra', 'gap', 'off_grid',
-                                    'overlap_sum', 'incomplete', 'rate', 'rate_drift'])
+                                    'overlap_sum', 'rate', 'rate_drift'])
 def test_combined_window_requires_gap_free_grid_coverage(tables, problem):
     tr = trace()
     tr.data = np.arange(10, dtype=np.float32)
@@ -200,8 +200,6 @@ def test_combined_window_requires_gap_free_grid_coverage(tables, problem):
     elif problem == 'overlap_sum':
         tables[0].loc[7, 'derived_time'] -= pd.Timedelta(milliseconds=100)
         # The sum is 4 + 6 = 10, but the union contains only 8 samples.
-    elif problem == 'incomplete':
-        tables[0].loc[7, 'sample_count'] = pd.NA
     elif problem == 'rate':
         tables[0].loc[7, 'sample_rate'] = 21
     elif problem == 'rate_drift':

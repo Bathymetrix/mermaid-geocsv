@@ -119,5 +119,6 @@ come from automaid. The `producer` comment identifies the software version.
 the one-based physical line where that record begins. In a parsed table,
 `table.attrs["geocsv"].line_numbers[source_index]` gives that line number.
 Preserve the original `source_index` labels and name when filtering or sorting
-tables for association.
+tables for association. Every waveform row must retain its complete SNCL,
+timezone-aware start, positive integer sample count, and finite positive sample rate.
 Association accepts the list of parsed tables as `tables`.

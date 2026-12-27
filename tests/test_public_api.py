@@ -12,7 +12,7 @@ from mermaid import geocsv
 
 
 def test_package_version():
-    assert geocsv.__version__ == "0.31.4"
+    assert geocsv.__version__ == "0.31.5"
 
 
 def test_fetch_public_api():

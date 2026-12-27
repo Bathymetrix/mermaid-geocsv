@@ -55,6 +55,8 @@ association requires fresh `stats.geocsv` and `stats.coordinates` destinations.
 Keep the original `source_index` when filtering or sorting the GeoCSV table
 for association. An index reset such as `reset_index(drop=True)` removes the
 source row labels and causes association to raise.
+An invalid matching key in any waveform row raises before association attaches
+metadata to any trace.
 
 These small GeoCSV subsets are demonstration fixtures. Use complete histories
 for research; omitted rows could affect uniqueness. See the

@@ -129,6 +129,7 @@ def test_missing_source_identity_fails_preflight_without_mutation(tables, field)
         associate(tr, tables)
     assert str(SYNTHETIC_SOURCE.resolve()) in str(exc.value)
     assert 'dataset 0' in str(exc.value) and 'rows [1]' in str(exc.value)
+    assert 'source lines [12]' in str(exc.value)
     assert tr.stats == before.stats
     np.testing.assert_array_equal(tr.data, before.data)
 
@@ -241,25 +242,34 @@ def test_ambiguous_and_absent_matches(tables):
         associate(tr, tables)
 
 
-def test_incomplete_unrelated_event_does_not_block_unique_match(tables):
-    incomplete = tables[0].loc[1].copy()
-    incomplete['derived_time'] = pd.NaT
-    tables[0].loc[7] = incomplete
+@pytest.mark.parametrize('field,value', [
+    pytest.param('derived_time', pd.NaT, id='missing-start'),
+    pytest.param('derived_time', pd.Timestamp('2025-01-01'), id='naive-start'),
+    pytest.param('derived_time', 'bad time', id='malformed-start'),
+    pytest.param('sample_count', pd.NA, id='missing-count'),
+    pytest.param('sample_count', 0, id='zero-count'),
+    pytest.param('sample_count', 2.5, id='fractional-count'),
+    pytest.param('sample_count', True, id='boolean-count'),
+    pytest.param('sample_rate', pd.NA, id='missing-rate'),
+    pytest.param('sample_rate', 0, id='zero-rate'),
+    pytest.param('sample_rate', np.inf, id='infinite-rate'),
+])
+def test_invalid_matching_key_in_unrelated_row_fails_preflight(tables, field, value):
+    table = tables[0]
+    table[field] = table[field].astype(object)
+    table.loc[2, field] = value  # SYN02 is unrelated to both supplied traces.
+    stream = obspy.Stream([trace(), trace('SYN06')])
+    before = stream.copy()
 
-    tr = trace()
-    associate(tr, tables)
-    assert tr.stats.geocsv.source_index == 1
+    with pytest.raises(ValueError, match=f'invalid waveform matching key.*{field}') as exc:
+        associate(stream, tables)
 
-
-def test_incomplete_event_is_reported_when_no_match_exists(tables):
-    incomplete = tables[0].loc[1].copy()
-    incomplete['derived_time'] = pd.NaT
-    tables[0].loc[7] = incomplete
-
-    tr = trace()
-    tr.stats.starttime += 10
-    with pytest.raises(ValueError, match='incomplete event rows.*source_index.*7'):
-        associate(tr, tables)
+    message = str(exc.value)
+    assert str(SYNTHETIC_SOURCE.resolve()) in message
+    assert "'dataset': 0, 'source_index': 2, 'source_line': 13" in message
+    for tr, original in zip(stream, before):
+        assert tr.stats == original.stats
+        np.testing.assert_array_equal(tr.data, original.data)
 
 
 @pytest.mark.parametrize('kind', ['rate', 'count'])
@@ -385,7 +395,6 @@ def indexed_tables():
     table.loc[0, 'derived_time'] += pd.Timedelta(nanoseconds=1)
     table.loc[3, 'derived_time'] += pd.Timedelta(nanoseconds=999)
     table.loc[5, 'station'] = 'SYN02'
-    table.loc[6, 'derived_time'] = pd.NaT
     return [table]
 
 

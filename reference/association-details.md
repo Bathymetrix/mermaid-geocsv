@@ -76,11 +76,13 @@ exist in that table's original source line map. Filtering and sorting can
 preserve these labels. Keep the original row values and labels for citations
 back to the source file.
 
-Source preflight also rejects invalid identities in any GeoCSV `waveform`
-row and duplicate complete SNCL/UTC-start/count/rate keys across supplied
-datasets. Different counts can disambiguate the same SNCL/start. Missing or
-timezone-naive starts are ineligible candidates. Diagnostics identify skipped
-rows when no unique match can be made.
+Source preflight checks every GeoCSV `waveform` row for complete SNCL, a
+timezone-aware `derived_time`, a positive integer `sample_count`, and a
+finite positive `sample_rate` declared in hertz. A missing or invalid key
+field raises with the source, CSV data record index, and physical line. Source
+preflight also rejects duplicate complete matching keys across supplied
+datasets. Different counts can disambiguate the same SNCL/start. Full schema
+validation is performed by `geocsv.read`.
 
 Event lookup groups complete SNCL and sorts UTC starts once per call. Every
 trace must then resolve to one eligible row under the actual tolerance,
@@ -198,9 +200,8 @@ For `allow_first_segment=True`:
    interval that ended earlier is not an anchor. Zero or multiple anchors raise.
 3. For a nonstandard match, collect same-SNCL source intervals intersecting the
    waveform window expanded by half a waveform interval at each edge, including
-   intervals beginning before the waveform. Required
-   counts/rates must be valid. Rates retain the inclusive 0.00001 Hz
-   agreement check around the waveform rate.
+   intervals beginning before the waveform. Rates must meet the inclusive
+   0.00001 Hz agreement check around the waveform rate.
 4. Place each source's integer sample range on the waveform grid. Clip it to
    `[0, npts)`; source samples outside the downloaded window are permitted.
    Round the source-start displacement to its nearest waveform sample index;

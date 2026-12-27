@@ -172,6 +172,20 @@ def test_filtered_and_sorted_table_preserves_source_citations():
     assert (segment.source_index, segment.source_line) == (237, 252)
 
 
+@pytest.mark.parametrize("allow_first_segment", [False, True])
+def test_missing_req_start_blocks_association_of_matching_det(allow_first_segment):
+    tables = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
+    tables[0].loc[238, "derived_time"] = pd.NaT
+    waveform, = obspy.read(str(FIXTURE / MANIFEST["originals"][0]["mseed"]["path"]))
+    before = waveform.copy()
+
+    with pytest.raises(ValueError, match=r"'source_index': 238, 'source_line': 253.*derived_time"):
+        geocsv.associate(waveform, tables, allow_first_segment=allow_first_segment)
+
+    assert waveform.stats == before.stats
+    np.testing.assert_array_equal(waveform.data, before.data)
+
+
 @pytest.mark.parametrize("source_code,trace_code", [("40", "40"), ("  ", "")])
 def test_associate_preserves_literal_location_codes_from_parsed_payload(source_code, trace_code):
     lines = (PRODUCER_FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)

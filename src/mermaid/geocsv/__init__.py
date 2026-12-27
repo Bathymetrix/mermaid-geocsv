@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.31.4"
+__version__ = "0.31.5"
 
 __all__ = [
     "__version__",
@@ -43,9 +43,10 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         ``table.attrs["geocsv"]`` metadata. Each table with waveform rows
         requires a unique integer index named ``source_index``, with every
         label in the original source line map. Tables may span datasets and
-        files. Matching requires complete SNCL, timezone-aware starts, sample
-        counts, and rates in ``hertz``. Known blank source location is exactly
-        two literal spaces.
+        files. Every waveform row requires complete SNCL, a timezone-aware
+        start, a positive integer sample count, and a finite positive sample
+        rate in ``hertz``. Known blank source location is exactly two literal
+        spaces.
         Coordinates require latitude and longitude in ``degrees_north``
         and ``degrees_east``.
     time_tolerance : float, optional
