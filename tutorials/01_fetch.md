@@ -51,7 +51,9 @@ Fetch requires the manifest to name the P0006 file `P0006.csv`. When
 
 Pass a list of instrument IDs to select files in that order. Pin `release`
 to keep using the snapshot selected above. `output_dir` chooses the parent
-directory.
+directory. Disk output requires a filesystem that supports hard links.
+If the destination lacks that support, use `output_dir=None` as in the first
+example and pass the in-memory results directly to `geocsv.read`.
 
 ```python
 instrument_ids = ["P0045", "P0006"]

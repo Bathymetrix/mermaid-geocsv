@@ -30,7 +30,11 @@ and `content=None`. The exact manifest and selected files are saved in a
 release subdirectory. Each file appears at its final path after writing
 completes. Matching files and manifests are verified and reused, including
 those saved by a concurrent fetch. Conflicting bytes raise `FileExistsError`.
-Use `output_dir=None` to receive verified `content` bytes with `path=None`.
+
+Disk output requires a destination filesystem that supports hard links.
+Fetch uses them to publish completed manifests and payloads at their final
+paths. If the destination filesystem lacks hard-link support, use
+`output_dir=None` to receive verified `content` bytes with `path=None`.
 
 Fetch checks each selected file's byte count and SHA-256 against the manifest.
 These checks establish integrity relative to the supplied manifest. Pass the

@@ -105,11 +105,15 @@ No Critical finding was established in the audited scope.
 
 #### PR-06 — Source indexing and matching policy are crowded into one function
 
+**Status — Deferred.** Revisit during future association work if separating source preflight makes the change easier to review.
+
 **Low · Code clarity and structure.** The private `associate` implementation spans lines 246–492 in a 492-line module. It owns argument checks, source preflight, index construction, strict matching, fallback selection, diagnostics, projection planning and final mutation. The inclusive rate test is expressed independently in strict candidate matching and coverage validation. The small public facade and named coverage/projection helpers already provide a sound structure. The remaining density increases the cost of reviewing changes that cross the validation and mutation boundary. [Entry point](../src/mermaid/geocsv/_associate.py#L246) · [Index construction](../src/mermaid/geocsv/_associate.py#L280) · [Strict candidate loop](../src/mermaid/geocsv/_associate.py#L393) · [Coverage rate check](../src/mermaid/geocsv/_associate.py#L195)
 
 **Fix and verification.** When editing association next, consider a focused private helper for source preflight and index construction, and share the inclusive rate predicate. Preserve exact endpoints, diagnostic text where covered, and the two-phase validation/attachment behavior. Verify with the existing strict-rate boundary, window coverage and batch atomicity tests. [Rate boundary tests](../tests/test_associate.py#L373) · [Mixed-batch test](../tests/test_associate_windows.py#L253)
 
 #### PR-07 — Distribution metadata and contributor entry points are unfinished
+
+**Status — Deferred until preparing public distribution artifacts.**
 
 **Low · Documentation and release polish.** The installed METADATA declares `Development Status :: 2 - Pre-Alpha` and has no `Project-URL` entries. Git’s tracked-file inventory has no changelog or contributor guide. The repository already has an installation guide, six validated tutorial pairs and a usable contributor test command. Release users need an obvious source and issue tracker, a description of the release’s compatibility scope, and a place to find changes since the testing releases. The installed README also references checkout-relative documentation and fixtures, which are absent from both distribution archives. [Project metadata](../pyproject.toml#L5) · [README](../README.md#L29) · [Development tests](../docs/installation.md#L145) · [Tutorial parity tests](../tests/test_tutorials.py#L58)
 
@@ -121,9 +125,11 @@ No Critical finding was established in the audited scope.
 
 **Fix and verification.** Document the hard-link requirement and the existing memory-mode alternative. If a supported deployment needs clearer diagnostics, test a simulated unsupported link operation and report the destination and practical alternatives. Preserve exclusive publication, conflict handling and retry behavior.
 
+**Closed.** The fetch reference and both tutorial formats document the hard-link requirement for disk output and show how to pass verified in-memory results from `fetch(..., output_dir=None)` directly to `read`. [Storage requirements](../docs/fetch.md#L26) · [Fetch tutorial](../tutorials/01_fetch.md#L50) · [Notebook](../tutorials/01_fetch.ipynb)
+
 ## 5. Craftsmanship and release scorecard
 
-The scorecard describes the audited revision. PR-01 and PR-05 record subsequent fixes.
+The scorecard describes the audited revision. PR-01, PR-05 and PR-08 record subsequent fixes.
 
 | Pillar | Status | Assessment |
 | --- | --- | --- |
@@ -137,6 +143,6 @@ The scorecard describes the audited revision. PR-01 and PR-05 record subsequent 
 ## 6. Prioritized pre-publish action plan
 
 1. **Completed in 0.31.8.** Bind the requested instrument, manifest filename and parsed Station. PR-01 records the disk and memory regressions and the positive end-to-end case.
-2. **Set the public artifact scope.** PR-03 and PR-04 are deferred. Before public distribution, resolve fixture and reference redistribution and citation and choose the sdist test policy. Finish package links and release notes, verify the resulting wheel and source archive, and run the supported CI matrix against the clean release revision.
-3. **Close usability fixes that matter on the first run.** PR-05 was completed in 0.31.9. Document disk storage requirements under PR-08.
+2. **Set the public artifact scope.** PR-03, PR-04 and PR-07 are deferred. Before public distribution, resolve fixture and reference redistribution and citation and choose the sdist test policy. Finish package links and release notes, verify the resulting wheel and source archive, and run the supported CI matrix against the clean release revision.
+3. **Completed.** PR-05 was closed in 0.31.9, and PR-08 was closed by documenting the disk storage requirement and in-memory alternative. The PR-06 association cleanup is deferred.
 4. **Deferred until there is a production release candidate.** Record production acceptance against the final wheel, including artifact hashes, dependency versions and run outputs. Complete corpus and publisher gate verification and the paper’s timing and coverage checks. Obtain release and production-data authorization before activation.
