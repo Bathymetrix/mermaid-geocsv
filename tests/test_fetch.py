@@ -110,7 +110,7 @@ def test_latest_requires_hyphenated_timestamp_path(collection, component):
 def test_memory_all_real_fixture_and_metadata(collection, monkeypatch):
     monkeypatch.chdir(collection.client)
     results = geocsv.fetch(base_url=collection.url, output_dir=None)
-    assert [result.provenance.instrument_id for result in results] == ["P0006", "P_TEST", "P0045"]
+    assert [result.provenance.instrument_id for result in results] == ["P0006", "SYN01", "P0045"]
     assert list(collection.client.iterdir()) == []
     assert all(result.path is None and isinstance(result.content, bytes) for result in results)
     first = results[0]
@@ -145,7 +145,8 @@ def test_memory_all_real_fixture_and_metadata(collection, monkeypatch):
         metadata.download.release_id = "changed"
     expected, = geocsv.read(REAL_FIXTURES / "P0006.csv")
     pd.testing.assert_frame_equal(table, expected)
-    assert tables[1].index.tolist() == [0, 1]
+    assert tables[1].index.equals(pd.RangeIndex(9, name="source_index"))
+    assert tables[1]["station"].eq("SYN01").all()
     assert tables[1].attrs["geocsv"].download is results[1].provenance
     assert collection.requests.count("/latest.json") == 1
     assert collection.requests.count("/releases/test-001/manifest.json") == 1
@@ -181,7 +182,7 @@ def test_selected_order_and_explicit_release_bypass_latest(collection):
     assert tables[1]["station"].eq("P0006").all()
     assert tables[0].attrs["geocsv"].download is results[0].provenance
     assert tables[1].attrs["geocsv"].download is results[1].provenance
-    assert "/releases/test-001/P_TEST.csv" not in collection.requests
+    assert "/releases/test-001/SYN01.csv" not in collection.requests
 
 
 def test_missing_instrument_has_no_partial_output(collection):
@@ -213,8 +214,8 @@ def test_integrity_failure_does_not_accept_file(collection, output_memory, damag
 
 
 def test_later_failure_retains_earlier_verified_file(collection):
-    (collection.directory / "P_TEST.csv").unlink()
-    with pytest.raises(geocsv.GeoCSVFetchError, match="P_TEST:.*404"):
+    (collection.directory / "SYN01.csv").unlink()
+    with pytest.raises(geocsv.GeoCSVFetchError, match="SYN01:.*404"):
         geocsv.fetch(base_url=collection.url, output_dir=collection.client)
     saved = collection.client / "test-001/P0006.csv"
     assert saved.read_bytes() == (collection.directory / "P0006.csv").read_bytes()
@@ -320,6 +321,20 @@ def test_invalid_manifest_fails_before_output(collection, change, match):
         geocsv.fetch(base_url=collection.url, output_dir=collection.client)
     assert list(collection.client.iterdir()) == []
     assert not any(path.endswith(".csv") for path in collection.requests)
+
+
+@pytest.mark.parametrize("memory", [False, True], ids=["disk", "memory"])
+def test_noncanonical_manifest_filename_fails_before_payload_download(collection, memory):
+    shutil.copyfile(collection.directory / "P0006.csv", collection.directory / "alias.csv")
+    collection.manifest["files"][0]["filename"] = "alias.csv"
+    update_manifest(collection)
+
+    with pytest.raises(geocsv.GeoCSVFetchError, match=r"alias\.csv.*P0006\.csv"):
+        geocsv.fetch("P0006", base_url=collection.url,
+                     output_dir=None if memory else collection.client)
+
+    assert collection.requests == ["/latest.json", "/releases/test-001/manifest.json"]
+    assert list(collection.client.iterdir()) == []
 
 
 def test_invalid_json_and_pointer_path(collection):

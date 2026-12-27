@@ -24,7 +24,7 @@ def collection(tmp_path):
     # Two producer instrument subsets plus an invented single-table file.
     # Keep the small synthetic entry second for the partial-batch failure test.
     for instrument, source in [("P0006", REAL_FIXTURES / "P0006.csv"),
-                               ("P_TEST", FIXTURES / "schema-1.0.0-rc3/typed.csv"),
+                               ("SYN01", FIXTURES / "schema-1.0.0-rc3/synthetic.csv"),
                                ("P0045", REAL_FIXTURES / "P0045.csv")]:
         destination = directory / f"{instrument}.csv"
         shutil.copyfile(source, destination)

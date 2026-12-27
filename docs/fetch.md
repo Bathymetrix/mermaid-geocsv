@@ -19,6 +19,9 @@ returns a list of immutable `GeoCSVFetchResult` values, one per selected file.
 - `instrument_ids=None` selects all files in manifest order. A string selects
   one instrument and a sequence preserves caller order. IDs are case-sensitive.
   Empty selections, duplicates, and unknown IDs raise before payload downloads.
+  Every manifest entry must use the exact filename `{instrument_id}.csv`.
+  A different filename raises `GeoCSVFetchError` before payload downloads or
+  creation of the release directory.
 
 ## Storage and verification
 
@@ -32,7 +35,8 @@ Use `output_dir=None` to receive verified `content` bytes with `path=None`.
 Fetch checks each selected file's byte count and SHA-256 against the manifest.
 These checks establish integrity relative to the supplied manifest. Pass the
 results directly to [read](read.md) to validate GeoCSV syntax and preserve
-download provenance.
+download provenance. The reader checks that the parsed station matches the
+manifest instrument ID exactly.
 
 ## Provenance
 

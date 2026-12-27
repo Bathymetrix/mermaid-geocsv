@@ -140,6 +140,7 @@ def fetch(
         file in manifest order; a selection retains its requested order.
         Empty selections and repeated identifiers are invalid. Missing
         identifiers raise before file download or output directory creation.
+        Every manifest entry must use the exact filename ``{instrument_id}.csv``.
     base_url : str
         HTTP(S) collection root containing ``latest.json`` and ``releases/``,
         without a query or fragment. Use HTTPS for public hosting. HTTPS
@@ -348,7 +349,7 @@ def _check_manifest(manifest: dict, release: str, url: str) -> list[dict]:
     entries = manifest.get("files")
     if not isinstance(entries, list):
         raise GeoCSVFetchError(f"{url}: manifest requires a files array")
-    instruments, filenames = set(), set()
+    instruments = set()
     for entry in entries:
         if not isinstance(entry, dict):
             raise GeoCSVFetchError(f"{url}: every file entry must be an object")
@@ -357,12 +358,14 @@ def _check_manifest(manifest: dict, release: str, url: str) -> list[dict]:
             raise GeoCSVFetchError(f"{url}: file requires a nonempty instrument_id")
         filename = entry.get("filename")
         _check_component(filename, f"{url}: filename")
-        if filename == "manifest.json":
-            raise GeoCSVFetchError(f"{url}: filename collides with manifest.json")
-        if instrument in instruments or filename in filenames:
-            raise GeoCSVFetchError(f"{url}: duplicate instrument_id or filename")
+        expected_filename = f"{instrument}.csv"
+        if filename != expected_filename:
+            raise GeoCSVFetchError(
+                f"{url}: filename {filename!r} must be {expected_filename!r} "
+                f"for instrument_id {instrument!r}")
+        if instrument in instruments:
+            raise GeoCSVFetchError(f"{url}: duplicate instrument_id {instrument!r}")
         instruments.add(instrument)
-        filenames.add(filename)
         if type(entry.get("size_bytes")) is not int or entry["size_bytes"] < 0:
             raise GeoCSVFetchError(f"{url}: {instrument}: size_bytes must be a nonnegative integer")
         checksum = entry.get("sha256")

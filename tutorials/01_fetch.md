@@ -44,6 +44,8 @@ print(table.attrs["geocsv"].schema_version)
 
 Without `release`, fetch resolves the collection's latest pointer. Latest can change;
 retain the returned literal release ID to reproduce this download.
+Fetch requires the manifest to name the P0006 file `P0006.csv`. When
+`read` parses the download, it checks that the file's `station` is `P0006`.
 
 ## 2. Save selected instruments and reuse local files
 

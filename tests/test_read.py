@@ -356,9 +356,36 @@ def test_memory_result_with_mismatched_checksum_is_rejected(collection):
         geocsv.read(replace(result, content=changed))
 
 
+@pytest.mark.parametrize("memory", [False, True], ids=["disk", "memory"])
+def test_fetched_station_must_match_manifest_instrument(collection, memory):
+    content = (collection.directory / "P0045.csv").read_bytes()
+    (collection.directory / "P0006.csv").write_bytes(content)
+    collection.manifest["files"][0].update(size_bytes=len(content),
+                                           sha256=hashlib.sha256(content).hexdigest())
+    collection.manifest_path.write_text(json.dumps(collection.manifest), encoding="utf-8")
+
+    result, = geocsv.fetch("P0006", base_url=collection.url,
+                           output_dir=None if memory else collection.client)
+
+    with pytest.raises(geocsv.GeoCSVFetchError,
+                       match=r"P0006\.csv: line \d+: station 'P0045'.*instrument_id 'P0006'"):
+        geocsv.read(result)
+
+
+def test_fetched_station_check_allows_a_different_local_basename(collection):
+    result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+    renamed = result.path.rename(result.path.with_name("local-copy.csv"))
+
+    table, = geocsv.read(replace(result, path=renamed))
+
+    assert table["station"].eq("P0006").all()
+    assert table.attrs["geocsv"].source_path == renamed
+    assert table.attrs["geocsv"].download is result.provenance
+
+
 def test_fetched_parser_error_identifies_url(collection):
     path = collection.directory / "P0006.csv"
-    content = FIXTURE.with_name('typed.csv').read_bytes()[:-1]
+    content = path.read_bytes()[:-1]
     path.write_bytes(content)
     collection.manifest["files"][0].update(size_bytes=len(content),
                                            sha256=hashlib.sha256(content).hexdigest())

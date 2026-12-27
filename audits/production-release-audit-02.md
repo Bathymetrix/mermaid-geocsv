@@ -2,9 +2,9 @@
 
 ## 1. Publish-readiness verdict
 
-**HOLD.** I would sign off after the download identity check and release evidence gaps are closed. The package already shows the craftsmanship worth preserving in a public release. Three documented operations cover the workflow, the tests exercise real scientific inputs, and association validates a batch before attaching metadata. The same 383 tests passed against both the checkout and a wheel built from its source distribution. [Public API](../src/mermaid/geocsv/__init__.py#L17) · [End-to-end tests](../tests/test_integration.py#L38) · [Association commit phase](../src/mermaid/geocsv/_associate.py#L472)
+**HOLD.** PR-01 was closed in 0.31.8. Production sign-off still requires closing the release evidence gaps below. Three documented operations cover the workflow, the tests exercise real scientific inputs, and association validates a batch before attaching metadata. At the audited revision, the same 383 tests passed against both the checkout and a wheel built from its source distribution. [Public API](../src/mermaid/geocsv/__init__.py#L17) · [End-to-end tests](../tests/test_integration.py#L32) · [Association commit phase](../src/mermaid/geocsv/_associate.py#L472)
 
-- **Correctness.** A successful verified download and parse can produce a P0045 table carrying P0006 download provenance. The current publisher checks both filename and station identity. See PR-01.
+- **Correctness, closed in 0.31.8.** At the audited revision, a successful verified download and parse could produce a P0045 table carrying P0006 download provenance. See PR-01 for the fix and verification.
 - **Production evidence.** The documented complete validation run used consumer 0.31.0. An isolated smoke test and fixture suite passed on the audited 0.31.7 wheel, leaving exact-candidate corpus, gate and paper-workflow verification open. See PR-02.
 - **Public artifacts.** The source distribution includes tests that cannot collect from that archive. The repository also needs explicit redistribution and citation terms for its reference assets and data fixtures. See PR-03 and PR-04.
 
@@ -63,6 +63,8 @@ No Critical finding was established in the audited scope.
 
 **Fix and verification.** Enforce the agreed filename rule in `fetch` before output and compare the parsed Station with the download instrument ID in `read` for nonempty fetched tables. Agree how test collections and header-only payloads fit that contract. Exercise wrong filenames before any disk output and wrong Stations with correct filenames and checksums in both memory and disk. Update synthetic manifests to describe their actual station and keep a positive provenance round trip.
 
+**Closed in 0.31.8.** `fetch` requires the exact manifest filename `{instrument_id}.csv` before downloading any payload or creating the release directory. `read` checks the parsed `station` against the manifest instrument ID whenever the table contains data records. The synthetic collection serves `SYN01.csv` under its actual ID, and a saved fetch result can point to a locally renamed file. The four new rejection cases failed before the fix and passed afterward. The full checkout suite passed **388 tests**, with six existing noninteractive plotting warnings. [Filename check](../src/mermaid/geocsv/_fetch.py#L358) · [Station check](../src/mermaid/geocsv/_read.py#L471) · [Disk and memory filename regressions](../tests/test_fetch.py#L326) · [Station and local-rename regressions](../tests/test_read.py#L359) · [Positive provenance round trip](../tests/test_integration.py#L15)
+
 #### PR-02 — The exact candidate lacks complete production evidence
 
 **High · Tests, verification and release polish.** The December 23 evidence records 43,363 passing pairs over 43,346 waveform rows, bound to consumer commit `42e8c824ca308bdc1fc8866c540c7e0804549fd4` (0.31.0). The audited wheel is 0.31.7. Audit 01 still lists exact-wheel corpus validation, publisher gating, paper-waveform verification, and owner publication decisions as open. The site runbook records an inactive production pointer and unresolved scope and licensing. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/bb35d136edbad330c788084ccee769a977f81e2c/docs/geocsv/evidence.md#L49-L70) · [Audit 01 checklist](production-release-audit-01.md#L67) · [Site release status](https://github.com/Bathymetrix/bathymetrix-site/blob/94b9d8b290b9634f4699bd2665aa33b52705910e/docs/geocsv-hosting.md#L24-L42)
@@ -113,6 +115,8 @@ No Critical finding was established in the audited scope.
 
 ## 5. Craftsmanship and release scorecard
 
+The scorecard describes the audited revision. PR-01 records the subsequent correctness fix.
+
 | Pillar | Status | Assessment |
 | --- | --- | --- |
 | Code clarity and structure | **Strong** | Three private modules have coherent responsibilities. The public facade keeps ObsPy optional, and the final mutation phase is easy to locate. Source preflight and matching could be easier to review at their current size. [API facade](../src/mermaid/geocsv/__init__.py#L9) · [Association mutation phase](../src/mermaid/geocsv/_associate.py#L472) |
@@ -124,7 +128,7 @@ No Critical finding was established in the audited scope.
 
 ## 6. Prioritized pre-publish action plan
 
-1. **Bind requested instrument, manifest filename and parsed Station.** Confirm the publisher/consumer rule and add the two negative regressions plus a valid end-to-end case. Resolve PR-01 before building the final candidate.
+1. **Completed in 0.31.8.** Bind the requested instrument, manifest filename and parsed Station. PR-01 records the disk and memory regressions and the positive end-to-end case.
 2. **Set the public artifact scope.** Resolve fixture and reference redistribution and citation, choose the sdist test policy, and finish package links and release notes. Verify the resulting wheel and source archive, then run the supported CI matrix against the clean release revision.
 3. **Close usability fixes that matter on the first run.** Make association misuse and coverage gaps actionable, and document disk storage requirements. Keep structural edits local to the behavior being changed.
 4. **Record production acceptance against the final wheel.** Record artifact hashes, dependency versions and run outputs. Complete corpus and publisher gate verification and the paper’s timing and coverage checks. Obtain release and production-data authorization before activation.

@@ -1,6 +1,5 @@
 """Exercise fetch, read, and associate together through public entry points."""
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -17,12 +16,7 @@ def test_memory_result_associates_without_losing_download_provenance(collection)
     obspy = pytest.importorskip("obspy")
     import numpy as np
 
-    content = (FIXTURES / "schema-1.0.0-rc3/synthetic.csv").read_bytes()
-    (collection.directory / "P0006.csv").write_bytes(content)
-    collection.manifest["files"][0].update(size_bytes=len(content),
-                                           sha256=hashlib.sha256(content).hexdigest())
-    collection.manifest_path.write_text(json.dumps(collection.manifest), encoding="utf-8")
-    results = geocsv.fetch("P0006", base_url=collection.url, output_dir=None)
+    results = geocsv.fetch("SYN01", base_url=collection.url, output_dir=None)
     trace = obspy.Trace(np.arange(4, dtype=np.float32), header={
         "network": "MH", "station": "SYN01", "location": "00", "channel": "BDH",
         "sampling_rate": 20,
@@ -31,6 +25,7 @@ def test_memory_result_associates_without_losing_download_provenance(collection)
     geocsv.associate(trace, geocsv.read(results))
     assert trace.stats.geocsv.metadata.source_path is None
     assert trace.stats.geocsv.metadata.download is results[0].provenance
+    assert trace.stats.geocsv.station == results[0].provenance.instrument_id == "SYN01"
     assert trace.stats.coordinates.latitude == 10
     assert trace.stats.geocsv.source_index == 1
 

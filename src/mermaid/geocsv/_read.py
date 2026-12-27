@@ -19,7 +19,7 @@ from typing import TextIO
 
 import pandas as pd
 
-from ._fetch import GeoCSVDownload, GeoCSVFetchResult, _check_integrity
+from ._fetch import GeoCSVDownload, GeoCSVFetchError, GeoCSVFetchResult, _check_integrity
 
 
 @dataclass(frozen=True)
@@ -181,7 +181,8 @@ def read(
     source : str, path-like, bytes, GeoCSVFetchResult, list, or tuple
         Local path, UTF-8 bytes, or results returned by ``fetch``. Fetch results
         retain retrieval provenance. The bytes parsed for each fetch result
-        are checked against its recorded size and checksum before parsing.
+        are checked against its recorded size and checksum before parsing,
+        and any parsed station must exactly match the manifest instrument ID.
         Bare paths and bytes do not infer retrieval provenance from adjacent
         files. Lists and tuples may contain only fetch results.
     datetime_timezone : str or datetime.tzinfo, optional
@@ -201,7 +202,7 @@ def read(
     GeoCSVError
         Content is malformed or unsupported, including invalid UTC timestamps.
     GeoCSVFetchError
-        A fetch result does not match its recorded size or checksum.
+        A fetch result does not match its recorded size, checksum, or instrument ID.
     TypeError
         The source type is unsupported, or a batch contains non-fetch results.
     OSError
@@ -467,6 +468,12 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
         data_lines.append(line_number)
     if not header_seen:
         raise GeoCSVError("no column header found")
+    if download is not None and data_lines:
+        station = identities["station"]
+        if station != download.instrument_id:
+            raise GeoCSVFetchError(
+                f"{download.url}: line {data_lines[0]}: station {station!r} "
+                f"does not match manifest instrument_id {download.instrument_id!r}")
     typed = {}
     for name, kind in zip(_COLUMNS, _TYPES):
         if kind == "datetime":

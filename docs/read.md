@@ -7,9 +7,12 @@ returns a list.
 
 `source` accepts a local path, UTF-8 bytes, a `GeoCSVFetchResult`, or a list or
 tuple of fetch results. For each saved or in-memory fetch result, `read`
-checks the byte count and SHA-256 of the bytes it parses. A mismatch raises
-`GeoCSVFetchError`. Saved fetch results are read once into memory for
-verification and parsing. Bare paths and bytes carry no download provenance.
+checks the byte count and SHA-256 of the bytes it parses. If the table has
+data records, its `station` must exactly match the manifest's instrument ID,
+including case. A mismatch raises `GeoCSVFetchError`. Saved fetch results
+are read once into memory for verification and parsing. The local file
+basename can differ from the manifest filename. Bare paths and bytes carry
+no download provenance.
 
 ```python
 from mermaid import geocsv

@@ -101,10 +101,12 @@ associates their metadata, and compares SAC exports with independent fixtures.
 
 The public testing collection uses immutable, manifest-pinned snapshots.
 `geocsv.fetch` limits pointer and manifest size, keeps HTTPS redirects on
-HTTPS, and reuses verified local copies.
+HTTPS, requires the exact manifest filename `{instrument_id}.csv`, and reuses
+verified local copies.
 `geocsv.read` verifies the exact bytes it parses from disk or memory fetch
-results. Unit tests serve rc3 fixtures over local HTTP and replay saved
-EarthScope responses.
+results and requires the parsed station to match the manifest instrument ID.
+Unit tests serve rc3 fixtures over local HTTP and replay saved EarthScope
+responses.
 See the [hosting runbook](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md).
 
 Further details are available in the [association report reference](reference/association-details.md),
