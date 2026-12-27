@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.31.5"
+__version__ = "0.31.6"
 
 __all__ = [
     "__version__",
@@ -63,7 +63,9 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         and creates ObsPy's fresh SAC baseline plus ``stla``, ``stlo``, and
         ``stdp`` from the matched record. Station depth is
         approximately ``measured_pressure / 100`` metres positive downward
-        for rc3, with pressure in mbar. Earthquake-source ``ev*`` fields are not populated.
+        for rc3, with pressure in mbar. The SAC depth projection requires
+        pressure between 0 and 1,125,000 mbar, inclusive.
+        Earthquake-source ``ev*`` fields are not populated.
         Missing pressure is allowed only for source data_quality D, leaving
         station depth undefined. Write with ObsPy's ``Trace.write`` or ``Stream.write``.
 

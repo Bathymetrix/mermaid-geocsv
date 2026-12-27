@@ -9,7 +9,8 @@ and optionally create SAC station location headers for writing with ObsPy.
 
 Geographic metadata describe the MERMAID receiver (station), including its
 approximate depth from water pressure. Optional SAC projections populate only
-`stla`, `stlo`, and `stdp`. Earthquake-source metadata and `ev*` header
+`stla`, `stlo`, and `stdp`. Defined SAC station depth ranges from 0 to
+11,250 m positive downward. Earthquake-source metadata and `ev*` header
 projections are outside this package's scope.
 
 The reader uses the [MERMAID GeoCSV 1.0.0-rc3 schema](reference/format-spec.md).

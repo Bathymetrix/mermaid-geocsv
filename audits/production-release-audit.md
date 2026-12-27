@@ -36,9 +36,9 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
   **Verification.** Association validates complete SNCL, timezone-aware start, positive integer count, and finite positive rate for every waveform row before matching. Errors identify the source, record index, and physical line and leave the batch unchanged. Regressions cover the edited P0006 row in both modes and malformed keys in rows from an unrelated station. Full schema validation stays in `read`. [Association rules](../reference/association-details.md#matching-original-traces) · [Malformed-key regressions](../tests/test_associate.py#L245)
 
-- [ ] **Medium — A finite pressure value can produce an infinite SAC depth.** The parser accepted a malformed but finite `1e41` mbar waveform pressure. Association projected `1e39` m and ObsPy wrote `stdp=inf` with a warning.
+- [x] **Fixed in 0.31.6 — A finite pressure value could produce an infinite SAC depth.** The parser accepted a malformed but finite `1e41` mbar waveform pressure. Association projected `1e39` m and ObsPy wrote `stdp=inf` with a warning.
 
-  **Minimal fix.** Reject depths that cannot be stored as finite float32 before attaching SAC headers. Preserve explicit zero and the existing undefined-depth convention for REQ rows. [`_associate.py`, `_sac_header`](../src/mermaid/geocsv/_associate.py#L53)
+  **Verification.** The SAC depth projection requires pressure from 0 to 1,125,000 mbar (1,125 bar), inclusive, yielding defined `stdp` values from 0 to 11,250 m positive downward. Both endpoints survive an ObsPy SAC round trip. A value just above the ceiling and the original overflow case raise before attachment. Association without SAC projection preserves the original pressure. The undefined-depth convention for REQ rows continues to apply. [SAC projection](../src/mermaid/geocsv/_associate.py#L70) · [SAC pressure regressions](../tests/test_associate_sac.py#L122)
 
 - [ ] **Medium — Fetch controls and CI inputs leave avoidable operational exposure.** `_get_json()` reads the entire pointer or manifest response into memory. The documented socket timeout allows a response that keeps making progress to run beyond that interval. The initial URL check also leaves redirects to `urllib` without enforcing HTTPS end to end. Separately, CI uses movable major-version action tags.
 
@@ -52,7 +52,7 @@ Following the byte verification fix in 0.31.1, **346 tests passed** against the 
 
 Following the atomic manifest fix in 0.31.3, **357 tests passed** against the checkout. Following the timestamp arithmetic fix in 0.31.4, **362 tests passed**.
 
-Following the matching-key preflight in 0.31.5, **371 tests passed** against the checkout.
+Following the matching-key preflight in 0.31.5, **371 tests passed** against the checkout. Following the SAC depth bound in 0.31.6, **375 tests passed**. A read-only scan of the December 23 testing snapshot found a maximum measured waveform pressure of **227,100 mbar** across 43,346 waveform rows.
 
 Association uses the producer’s corrected first-sample epoch and does no interpolation, extrapolation, or waveform retiming. The coordinate mapping uses receiver latitude and longitude in degrees, with approximate station depth in metres positive downward from waveform pressure. The frozen December 23 testing report records **43,363 passing original MiniSEED/SAC pairs** across 103 instruments. The report is bound to an earlier consumer commit and the testing snapshot. The audit checked its manifest binding. A full-corpus rerun on the reviewed wheel remains pending. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/evidence.md#december-23-csv-testing-publication)
 

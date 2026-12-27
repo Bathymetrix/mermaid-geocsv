@@ -119,6 +119,37 @@ def test_invalid_geographic_source_fails_without_mutation(producer_tables, field
     np.testing.assert_array_equal(trace.data, before.data)
 
 
+@pytest.mark.parametrize("pressure,depth", [(0, 0), (1_125_000, 11_250)])
+def test_sac_depth_bounds_roundtrip(producer_tables, tmp_path, pressure, depth):
+    trace, table = event(producer_tables)
+    table.loc[:, "measured_pressure"] = pressure
+
+    geocsv.associate(trace, [table], create_sac_header=True)
+
+    assert trace.stats.geocsv.measured_pressure == pressure
+    assert trace.stats.sac.stdp == depth
+    path = tmp_path / "depth.sac"
+    trace.write(str(path), format="SAC")
+    assert SACTrace.read(str(path)).stdp == depth
+
+
+@pytest.mark.parametrize("pressure", [np.nextafter(1_125_000.0, np.inf), 1e41],
+                         ids=["just-above-limit", "float32-overflow"])
+def test_pressure_above_sac_limit_raises_without_mutation(producer_tables, pressure):
+    trace, table = event(producer_tables)
+    table.loc[:, "measured_pressure"] = pressure
+    before = trace.copy()
+
+    with pytest.raises(ValueError, match="measured_pressure.*1,125,000 mbar"):
+        geocsv.associate(trace, [table], create_sac_header=True)
+
+    assert trace.stats == before.stats
+    np.testing.assert_array_equal(trace.data, before.data)
+    geocsv.associate(trace, [table])
+    assert trace.stats.geocsv.measured_pressure == pressure
+    assert "sac" not in trace.stats
+
+
 @pytest.mark.parametrize("field,unit", [
     ("estimated_latitude", "radians"), ("estimated_longitude", None),
     ("measured_pressure", "dbar"), ("sample_rate", "kilohertz"),
@@ -158,7 +189,7 @@ def test_batch_projection_failure_is_transactional(producer_tables):
     second.stats.station = "BAD01"
     bad = good.copy()
     bad.loc[:, "station"] = second.stats.station
-    bad.loc[:, "measured_pressure"] = -1
+    bad.loc[:, "measured_pressure"] = 1_125_001
     before = [trace.copy() for trace in (first, second)]
     with pytest.raises(ValueError, match="measured_pressure"):
         geocsv.associate(obspy.Stream([first, second]), [good, bad], create_sac_header=True)

@@ -79,8 +79,11 @@ def _sac_header(trace, record, metadata, coordinates):
     else:
         if metadata.field_units.get("measured_pressure") != "mbar":
             raise ValueError(f"{trace.id}: measured_pressure requires declared units mbar")
-        if not isfinite(float(pressure)) or pressure < 0:
-            raise ValueError(f"{trace.id}: requires finite nonnegative measured_pressure")
+        max_pressure_mbar = 1_125_000  # 1,125 bar
+        if not 0 <= pressure <= max_pressure_mbar:
+            raise ValueError(
+                f"{trace.id}: SAC depth requires measured_pressure between 0 and "
+                f"{max_pressure_mbar:,} mbar inclusive, got {pressure!r}")
         # MERMAID station depth for SAC stdp: 100 mbar = 1 dbar, approximately 1 m.
         # This station projection supplies no earthquake-source (ev*) metadata.
         depth = float(pressure) / 100

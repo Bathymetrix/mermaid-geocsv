@@ -58,6 +58,9 @@ and SAC and MiniSEED serialization omit the full association report.
 `stlo`, and `stdp` to a fresh ObsPy SAC baseline. Latitude and longitude
 come from the matched row. Station depth is approximately
 `measured_pressure / 100` metres positive downward, with pressure in mbar.
+The SAC depth projection accepts measured pressure from 0 to 1,125,000 mbar
+(1,125 bar), inclusive. This gives a defined `stdp` range of 0 to 11,250 m.
+Pressure outside this range raises before any metadata is attached.
 A row for a REQ segment (source quality D) may omit pressure, leaving
 `stdp` undefined.
 Elevation (`stel`) is undefined. Write with ObsPy's `Trace.write` or
