@@ -20,9 +20,9 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
   **Verification.** Association now requires a unique integer index named `source_index` for each table with waveform rows and checks every label against that table's source line map. The P0006 regressions reject reset, duplicated, non-integer, and unknown labels. Filtering and sorting with preserved labels still cite row **237**, line **252**. [Association preflight](../src/mermaid/geocsv/_associate.py#L268) · [P0006 regressions](../tests/test_associate_real_waveforms.py#L116)
 
-- [ ] **High — An interrupted manifest write can make a valid fetch fail on every retry.** The manifest is written directly at its final path. A simulated write persisted 10 bytes and raised `OSError`. The next fetch of the same release raised `FileExistsError`. Concurrent clients can also encounter an incomplete manifest or lose the publish race even when their bytes agree.
+- [x] **Fixed in 0.31.3 — An interrupted manifest write could make a valid fetch fail on every retry.** The manifest was written directly at its final path. A simulated write persisted 10 bytes and raised `OSError`. The next fetch of the same release raised `FileExistsError`. Concurrent clients could also encounter an incomplete manifest or lose the write race even when their bytes agreed.
 
-  **Minimal fix.** Write the manifest to a same-directory temporary file and publish it exclusively after it is complete. If another client wins the race, verify and reuse the winner for both manifests and CSV files. [`_fetch.py`, `fetch`](../src/mermaid/geocsv/_fetch.py#L223)
+  **Verification.** The manifest and payloads are now written to same-directory temporary files and linked into place after writing completes. An interrupted write leaves the final manifest path available for retry. Matching manifests and payloads saved by a concurrent client are verified and reused. Conflicting bytes raise `FileExistsError` and the existing files are preserved. Regressions exercise each case. [`_fetch.py`, `fetch`](../src/mermaid/geocsv/_fetch.py#L224) · [Fetch regressions](../tests/test_fetch.py#L230)
 
 - [ ] **High — SAC validation leaves a downstream timing gap.** On the P0006 DET fixture, default ObsPy SAC read-back moved the last sample **1.791 ms earlier**. With `round_sampling_interval=False`, the difference was **8.554 µs later**. The prior scientific audit recorded **91.717 ms** of default-reader drift for a longer P0057 window. The publisher checks first-sample time and the stored interval. It has no explicit last-sample acceptance limit for the reader used in an analysis.
 
@@ -50,6 +50,8 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
 Following the byte verification fix in 0.31.1, **346 tests passed** against the updated checkout and **346 passed** against a locally built wheel. Following the source index guard in 0.31.2, **352 tests passed** against the checkout.
 
+Following the atomic manifest fix in 0.31.3, **357 tests passed** against the checkout.
+
 Association uses the producer’s corrected first-sample epoch and does no interpolation, extrapolation, or waveform retiming. The coordinate mapping uses receiver latitude and longitude in degrees, with approximate station depth in metres positive downward from waveform pressure. The frozen December 23 testing report records **43,363 passing original MiniSEED/SAC pairs** across 103 instruments. The report is bound to an earlier consumer commit and the testing snapshot. The audit checked its manifest binding. A full-corpus rerun on the reviewed wheel remains pending. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/evidence.md#december-23-csv-testing-publication)
 
 ## Release verdict
@@ -59,5 +61,5 @@ Association uses the producer’s corrected first-sample epoch and does no inter
 ### Release checklist
 
 - [x] **Verify strict matching on the P0006 examples.** Default association rejected the combined window and selected row 237 when the trimmed trace matched that row’s SNCL, start, count, and rate.
-- [ ] **Make interrupted and concurrent fetches safe to retry.** Publish complete manifests atomically and verify files created by concurrent clients.
+- [x] **Make interrupted and concurrent fetches safe to retry.** Publish complete manifests atomically and verify files created by concurrent clients.
 - [ ] **Run the exact release wheel against the frozen corpus and the paper’s analysis workflow.** Record first- and last-sample SAC read-back error under the actual reader settings, and preserve anchor and coverage evidence for any combined waveform used in a result. Describe `single_segment` in the paper as a unique metadata match.

@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import FrozenInstanceError
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 
@@ -11,6 +12,7 @@ import pandas as pd
 import pytest
 
 from mermaid import geocsv
+from mermaid.geocsv import _fetch
 
 
 REAL_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc3"
@@ -223,6 +225,63 @@ def test_conflicting_output_is_not_overwritten(collection, target):
     with pytest.raises(FileExistsError, match="different"):
         geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
     assert path.read_bytes() == b"existing user content"
+
+
+def test_interrupted_manifest_write_can_be_retried(collection, monkeypatch):
+    directory = collection.client / "test-001"
+    temporary_file = _fetch.NamedTemporaryFile
+
+    def interrupt_write(*args, **kwargs):
+        stream = temporary_file(*args, **kwargs)
+        write = stream.write
+
+        def write_prefix_then_fail(content):
+            write(content[:10])
+            raise OSError("interrupted manifest write")
+
+        stream.write = write_prefix_then_fail
+        return stream
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_fetch, "NamedTemporaryFile", interrupt_write)
+        with pytest.raises(OSError, match="interrupted manifest write"):
+            geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+
+    assert list(directory.iterdir()) == []
+    assert not any(path.endswith(".csv") for path in collection.requests)
+    result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+    assert (directory / "manifest.json").read_bytes() == result.provenance.manifest
+    assert result.path.read_bytes() == (collection.directory / "P0006.csv").read_bytes()
+
+
+@pytest.mark.parametrize("target", ["manifest.json", "P0006.csv"])
+@pytest.mark.parametrize("identical", [True, False], ids=["identical", "conflicting"])
+def test_concurrently_written_file_is_checked_before_reuse(collection, monkeypatch,
+                                                          target, identical):
+    destination = collection.client / "test-001" / target
+    winner = collection.client / "winner"
+    expected = (collection.directory / target).read_bytes()
+    winning_bytes = expected if identical else expected[:-1] + b"x"
+    assert (winning_bytes == expected) is identical
+    winner.write_bytes(winning_bytes)
+    link = os.link
+
+    def publish_winner_first(source, path):
+        if path == destination:
+            link(winner, destination)
+        link(source, path)
+
+    monkeypatch.setattr(os, "link", publish_winner_first)
+    if identical:
+        result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+        assert result.path == destination.parent / "P0006.csv"
+    else:
+        with pytest.raises(FileExistsError, match="different"):
+            geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+
+    assert destination.samefile(winner)
+    assert destination.read_bytes() == winning_bytes
+    assert not list(destination.parent.glob(".geocsv-*"))
 
 
 def test_release_directories_remain_distinct(collection):

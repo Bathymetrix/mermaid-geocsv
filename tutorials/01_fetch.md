@@ -62,9 +62,10 @@ for item in saved:
     print(item.provenance.instrument_id, item.path)
 ```
 
-On the second call, `fetch` verifies and reuses the local payloads. Conflicting
-bytes raise `FileExistsError`. The directory name uses hyphens in place of
-timestamp colons. Keep the literal `release` value for calls to `fetch`. Pass
+On the second call, `fetch` verifies and reuses the local manifest and payloads.
+The same checks apply to files saved by a concurrent fetch. Conflicting bytes
+raise `FileExistsError`. The directory name uses hyphens in place of timestamp
+colons. Keep the literal `release` value for calls to `fetch`. Pass
 saved results to `read` to retain download provenance. Omit the instrument
 argument to select the entire manifest.
 

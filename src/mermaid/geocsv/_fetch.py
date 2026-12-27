@@ -132,8 +132,9 @@ def fetch(
         Default "." saves files and ``manifest.json`` beneath
         ``<output_dir>/<release ID with timestamp colons replaced by hyphens>/``. Missing directories are
         created. None retains verified bytes in memory without writing files.
-        Existing identical files are checked and reused; differing files or
-        manifests raise ``FileExistsError``.
+        Saved files and manifests appear at their final paths after writing
+        completes. Matching outputs are verified and reused, including those
+        saved by a concurrent fetch. Conflicting bytes raise ``FileExistsError``.
     release : str, optional
         Literal release ID: a UTC timestamp or plain ASCII token. Default None
         resolves latest once per call. An explicit ID bypasses latest and never
@@ -225,12 +226,9 @@ def fetch(
         directory = Path(output_dir).resolve() / release_component
         directory.mkdir(parents=True, exist_ok=True)
         manifest_path = directory / "manifest.json"
-        if manifest_path.exists():
-            if manifest_path.read_bytes() != manifest_bytes:
-                raise FileExistsError(f"different manifest already exists: {manifest_path}")
-        else:
-            with manifest_path.open("xb") as stream:
-                stream.write(manifest_bytes)
+        created = _write_new_file(manifest_path, lambda stream: stream.write(manifest_bytes))
+        if not created and manifest_path.read_bytes() != manifest_bytes:
+            raise FileExistsError(f"different manifest already exists: {manifest_path}")
 
     results = []
     for entry in entries:
@@ -249,26 +247,35 @@ def fetch(
                 results.append(GeoCSVFetchResult(provenance, content=content))
             else:
                 path = directory / entry["filename"]
-                if path.exists():
+                created = _write_new_file(
+                    path, lambda stream: _download(url, stream, provenance, timeout))
+                if not created:
                     try:
                         _verify_file(path, provenance)
                     except GeoCSVFetchError as exc:
                         raise FileExistsError(f"different file already exists: {path}") from exc
-                else:
-                    # Temporary output stays on the same filesystem. Linking
-                    # accepts it without replacing a file created meanwhile.
-                    with NamedTemporaryFile(dir=directory, prefix=".geocsv-", delete=False) as stream:
-                        temporary = Path(stream.name)
-                        try:
-                            _download(url, stream, provenance, timeout)
-                            stream.close()
-                            os.link(temporary, path)
-                        finally:
-                            temporary.unlink()
                 results.append(GeoCSVFetchResult(provenance, path=path))
         except GeoCSVFetchError as exc:
             raise GeoCSVFetchError(f"{entry['instrument_id']}: {exc}") from exc
     return results
+
+
+def _write_new_file(path: Path, write) -> bool:
+    """Write a complete file and return True if this call published it."""
+    if path.exists():
+        return False
+    temporary = NamedTemporaryFile(dir=path.parent, prefix=".geocsv-", delete=False)
+    try:
+        with temporary as stream:
+            write(stream)
+        # The temporary file is on the same filesystem and linking is exclusive.
+        try:
+            os.link(temporary.name, path)
+        except FileExistsError:
+            return False
+    finally:
+        Path(temporary.name).unlink()
+    return True
 
 
 def _is_component(value) -> bool:

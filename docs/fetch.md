@@ -22,9 +22,10 @@ returns a list of immutable `GeoCSVFetchResult` values, one per selected file.
 
 With `output_dir="."` or another directory, results have an absolute `path`
 and `content=None`. The exact manifest and selected files are saved in a
-release subdirectory. Identical files and manifests are verified and reused.
-Conflicting bytes raise `FileExistsError`. Use `output_dir=None` to receive
-verified `content` bytes with `path=None`.
+release subdirectory. Each file appears at its final path after writing
+completes. Matching files and manifests are verified and reused, including
+those saved by a concurrent fetch. Conflicting bytes raise `FileExistsError`.
+Use `output_dir=None` to receive verified `content` bytes with `path=None`.
 
 Fetch checks each selected file's byte count and SHA-256 against the manifest.
 These checks establish integrity relative to the supplied manifest. Pass the
