@@ -54,9 +54,11 @@ A standard match requires:
    complete SEED character set or code lengths.
 2. Timezone-aware source starts within the inclusive absolute
    `time_tolerance` of the waveform start. Comparisons use full UTC integer
-   nanoseconds. The default is 1 millisecond; an override must be finite
+   nanoseconds, including dates stored in microseconds outside pandas'
+   nanosecond range. The default is 1 millisecond. An override must be finite
    nonnegative seconds, and zero requires exact equality. `None` is invalid.
-   Source lexical resolution does not enlarge the tolerance.
+   Fractional-nanosecond tolerances are floored for comparison with integer
+   time differences. Source lexical resolution does not enlarge the tolerance.
 3. GeoCSV `sample_count == stats.npts == len(data) > 0` exactly, with loaded,
    unmasked samples. There is no sample-count tolerance.
 4. Finite positive rates satisfying the inclusive floating-point endpoint
@@ -156,8 +158,10 @@ contribute a retained boundary sample under the half-sample placement rule.
 Grid diagnostics use the retained boundary pairs evaluated by the coverage
 check, with the same integer-nanosecond arithmetic. The per-segment grids have
 constant rates; these endpoints characterize their accumulated linear drift,
-subject to nanosecond rounding. This is not a comparison of waveform sample
-values. Strict matching still validates start/count/rate only: its reported
+subject to nanosecond rounding. Sample timing arithmetic uses a fixed local
+Decimal context with 28 significant digits and round-to-nearest, ties-to-even.
+This is not a comparison of waveform sample values. Strict matching still
+validates start/count/rate only: its reported
 last-sample disagreement does not introduce a new endpoint acceptance check.
 For equal maxima, select the first segment in chronological order (ties by
 dataset then source index), and its first boundary sample before its last.

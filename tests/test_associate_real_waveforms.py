@@ -1,6 +1,7 @@
 """Association of a saved EarthScope response and of parsed source location codes."""
 
 import csv
+from decimal import ROUND_HALF_EVEN, getcontext, localcontext
 import io
 import json
 from pathlib import Path
@@ -18,6 +19,26 @@ from mermaid import geocsv
 FIXTURE = Path(__file__).parent / "fixtures/association/P0006_20180713_earthscope"
 MANIFEST = json.loads((FIXTURE / "manifest.json").read_text())
 PRODUCER_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc3"
+
+
+@pytest.mark.parametrize("allow_first_segment", [False, True], ids=["strict", "anchor"])
+def test_association_is_independent_of_caller_decimal_precision(allow_first_segment):
+    waveform_path = (MANIFEST["request"]["path"] if allow_first_segment
+                     else MANIFEST["originals"][0]["mseed"]["path"])
+    waveform, = obspy.read(str(FIXTURE / waveform_path), format="MSEED")
+    tables = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
+    reference = waveform.copy()
+    geocsv.associate(reference, tables, allow_first_segment=allow_first_segment)
+
+    precision = 6 if allow_first_segment else 12
+    with localcontext(prec=precision, rounding=ROUND_HALF_EVEN):
+        geocsv.associate(waveform, tables, allow_first_segment=allow_first_segment)
+        assert getcontext().prec == precision
+        assert getcontext().rounding == ROUND_HALF_EVEN
+
+    report = waveform.stats.geocsv.association
+    assert report.type == ("anchor_segment" if allow_first_segment else "single_segment")
+    assert report == reference.stats.geocsv.association
 
 
 def test_earthscope_response_matches_known_overlapping_originals():

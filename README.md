@@ -21,7 +21,8 @@ VDOP (LOG). Signed gauge pressure readings are preserved. The `gps`,
 
 Each GeoCSV `waveform` row supplies the estimated receiver position at the
 start of the corresponding waveform segment, along with measured pressure
-when available.
+when available. Association compares starts in integer UTC nanoseconds,
+including dates stored at microsecond precision by the reader.
 Coordinate elevation is absent and SAC `stel` is undefined.
 
 ## Install

@@ -1,7 +1,7 @@
 """Match waveform-acquisition records and project MERMAID station metadata."""
 
 from bisect import bisect_left, bisect_right
-from decimal import Decimal, InvalidOperation
+from decimal import Context, Decimal, InvalidOperation, ROUND_HALF_EVEN, localcontext
 from math import isfinite
 
 from obspy import Stream, Trace, UTCDateTime
@@ -15,6 +15,9 @@ from ._read import GeoCSVMetadata, _SCHEMA_VERSION
 
 IDENTITY = ("network", "station", "location", "channel")
 SAMPLE_RATE_TOLERANCE_HZ = 0.00001  # Absolute rate agreement, independent of grid placement.
+NANOSECONDS_PER_SECOND = 1_000_000_000
+_NANOSECONDS_PER_UNIT = {"s": NANOSECONDS_PER_SECOND, "ms": 1_000_000, "us": 1_000, "ns": 1}
+_SAMPLE_TIME_CONTEXT = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
 
 def _source_name(metadata):
@@ -74,6 +77,19 @@ def _sac_header(trace, record, metadata, coordinates):
     return headers
 
 
+def _timestamp_ns(value):
+    """Convert a zoned pandas timestamp to Python integer UTC nanoseconds."""
+    timestamp = pd.Timestamp(value)
+    # Convert to a Python int before scaling beyond pandas' int64 range.
+    return int(timestamp.asm8.view("int64")) * _NANOSECONDS_PER_UNIT[timestamp.unit]
+
+
+def _sample_offset_ns(sample_index, rate):
+    """Return the relative sample time rounded to integer nanoseconds."""
+    with localcontext(_SAMPLE_TIME_CONTEXT):
+        return round(Decimal(sample_index) * NANOSECONDS_PER_SECOND / rate)
+
+
 def _source_last_sample_ns(time_ns, record):
     """Return last-sample UTC nanoseconds, or None for unusable count/rate."""
     count, rate = record["sample_count"], record["sample_rate"]
@@ -81,7 +97,7 @@ def _source_last_sample_ns(time_ns, record):
             or not float(count).is_integer() or pd.isna(rate)
             or not isfinite(float(rate)) or rate <= 0):
         return None
-    return time_ns + round(Decimal(int(count) - 1) * 1_000_000_000 / Decimal(str(rate)))
+    return time_ns + _sample_offset_ns(int(count) - 1, Decimal(str(rate)))
 
 
 def _record_context(dataset_index, record_index, metadata):
@@ -116,10 +132,10 @@ def _association_details(trace, anchor, association_type, ranges):
     max_rate = None
     # Stable ordering also determines the reported source/sample in a tie.
     ranges = sorted(ranges, key=lambda item: (
-        pd.Timestamp(item[0][2]["derived_time"]).value, item[0][0], item[0][1]))
+        _timestamp_ns(item[0][2]["derived_time"]), item[0][0], item[0][1]))
     for match, first_sample, clipped_first, clipped_stop in ranges:
         dataset_index, record_index, record, metadata = match
-        start_ns = pd.Timestamp(record["derived_time"]).value
+        start_ns = _timestamp_ns(record["derived_time"])
         source_rate = Decimal(str(record["sample_rate"]))
         reference = {"dataset_index": dataset_index,
                      "source_index": int(record_index),
@@ -136,9 +152,8 @@ def _association_details(trace, anchor, association_type, ranges):
         }))
         offset_ns = start_ns - trace.stats.starttime.ns
         for sample in (clipped_first, clipped_stop - 1):
-            source_ns = offset_ns + round(
-                Decimal(sample - first_sample) * 1_000_000_000 / source_rate)
-            waveform_ns = round(Decimal(sample) * 1_000_000_000 / rate)
+            source_ns = offset_ns + _sample_offset_ns(sample - first_sample, source_rate)
+            waveform_ns = _sample_offset_ns(sample, rate)
             difference_ns = abs(source_ns - waveform_ns)
             if max_grid is None or difference_ns > max_grid[0]:
                 max_grid = (difference_ns, {**reference, "waveform_sample_index": sample})
@@ -156,9 +171,9 @@ def _association_details(trace, anchor, association_type, ranges):
         },
         "coverage_segments": tuple(segments),
         "waveform_start_offset_seconds": (
-            trace.stats.starttime.ns - pd.Timestamp(anchor[2]["derived_time"]).value
-        ) / 1_000_000_000,
-        "max_sample_grid_offset": {"seconds": max_grid[0] / 1_000_000_000,
+            trace.stats.starttime.ns - _timestamp_ns(anchor[2]["derived_time"])
+        ) / NANOSECONDS_PER_SECOND,
+        "max_sample_grid_offset": {"seconds": max_grid[0] / NANOSECONDS_PER_SECOND,
                                    **max_grid[1]},
         "max_sample_rate_difference": {"hz": max_rate[0], **max_rate[1]},
     })
@@ -182,8 +197,8 @@ def _validate_coverage(trace, overlapping):
                 <= float(source_rate)
                 <= trace.stats.sampling_rate + SAMPLE_RATE_TOLERANCE_HZ):
             raise ValueError(f"{context}: incompatible sample_rate={source_rate}")
-        offset_ns = pd.Timestamp(record["derived_time"]).value - trace.stats.starttime.ns
-        first_sample = round(Decimal(offset_ns) * rate / 1_000_000_000)
+        offset_ns = _timestamp_ns(record["derived_time"]) - trace.stats.starttime.ns
+        first_sample = round(Decimal(offset_ns) * rate / NANOSECONDS_PER_SECOND)
         stop_sample = first_sample + int(count)
         clipped_first = max(0, first_sample)
         clipped_stop = min(trace.stats.npts, stop_sample)
@@ -193,10 +208,10 @@ def _validate_coverage(trace, overlapping):
         # downloaded window do not have to fit inside that window.
         for sample in (clipped_first, clipped_stop - 1):
             source_ns = offset_ns + round(
-                Decimal(sample - first_sample) * 1_000_000_000 / Decimal(str(source_rate)))
+                Decimal(sample - first_sample) * NANOSECONDS_PER_SECOND / Decimal(str(source_rate)))
             # Compare in sample units before rounding the waveform time to ns.
             # A half-sample tie has no unique placement, even at a window edge.
-            displacement = Decimal(source_ns) * rate / 1_000_000_000 - sample
+            displacement = Decimal(source_ns) * rate / NANOSECONDS_PER_SECOND - sample
             if abs(displacement) == Decimal("0.5"):
                 raise ValueError(f"{context}: retained sample {sample} is exactly halfway "
                                  "between waveform sample indices; source coverage is ambiguous")
@@ -231,11 +246,15 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     if not isinstance(create_sac_header, bool):
         raise TypeError("create_sac_header must be a bool")
     try:
-        tolerance_ns = Decimal(str(time_tolerance)) * 1_000_000_000
+        with localcontext(_SAMPLE_TIME_CONTEXT):
+            tolerance = Decimal(str(time_tolerance))
     except InvalidOperation as exc:
         raise ValueError("time_tolerance must be finite, nonnegative seconds") from exc
-    if not tolerance_ns.is_finite() or tolerance_ns < 0:
+    if not tolerance.is_finite() or tolerance < 0:
         raise ValueError("time_tolerance must be finite, nonnegative seconds")
+    # All compared times are integer nanoseconds. Floor the inclusive bound exactly.
+    numerator, denominator = tolerance.as_integer_ratio()
+    tolerance_ns = numerator * NANOSECONDS_PER_SECOND // denominator
     if isinstance(waveforms, Trace):
         traces = [waveforms]
     elif isinstance(waveforms, Stream):
@@ -309,7 +328,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                     incomplete_records.append((record_index,
                                             "missing or timezone-naive derived_time; row is ineligible"))
                     continue
-                time_ns = pd.Timestamp(time).value
+                time_ns = _timestamp_ns(time)
                 count, source_rate = record['sample_count'], record['sample_rate']
                 if (not pd.isna(count) and isfinite(float(count)) and count > 0
                         and float(count).is_integer() and not pd.isna(source_rate)
@@ -379,11 +398,8 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
             } for record_index, reason in incomplete_records)
             first = bisect_left(timed_times, trace_time_ns - tolerance_ns)
             last = bisect_right(timed_times, trace_time_ns + tolerance_ns)
-            for time_ns, record_index in timed_records[first:last]:
+            for _, record_index in timed_records[first:last]:
                 record = event_table.loc[record_index]
-                difference_ns = abs(time_ns - trace_time_ns)
-                if difference_ns > tolerance_ns:
-                    continue
                 count, source_rate = record["sample_count"], record["sample_rate"]
                 reasons = []
                 if pd.isna(count) or count != trace.stats.npts:
@@ -407,7 +423,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
             anchors = []
             for match in overlapping:
                 dataset_index, record_index, record, metadata = match
-                source_ns = pd.Timestamp(record["derived_time"]).value
+                source_ns = _timestamp_ns(record["derived_time"])
                 end_ns = _source_last_sample_ns(source_ns, record)
                 if (end_ns is not None and source_ns - tolerance_ns
                         <= trace_time_ns <= end_ns + tolerance_ns):
@@ -429,9 +445,12 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                 try:
                     # Coverage selection uses half a waveform sample at either
                     # edge, independently of the absolute anchor time tolerance.
-                    grid_tolerance_ns = Decimal(500_000_000) / Decimal(str(rate))
+                    rate_numerator, rate_denominator = Decimal(str(rate)).as_integer_ratio()
+                    grid_tolerance_ns = (
+                        NANOSECONDS_PER_SECOND * rate_denominator // (2 * rate_numerator))
                     coverage = _overlapping_events(trace, datasets, grid_tolerance_ns)
-                    ranges = _validate_coverage(trace, coverage)
+                    with localcontext(_SAMPLE_TIME_CONTEXT):
+                        ranges = _validate_coverage(trace, coverage)
                 except ValueError as exc:
                     failures.append(f"trace {trace_index} {trace.id}: {exc}")
                     continue

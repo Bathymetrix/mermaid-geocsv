@@ -1,6 +1,7 @@
 """Original-segment matching and association attachments."""
 
 from copy import deepcopy
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -306,6 +307,41 @@ def test_explicit_time_tolerance_overrides_default(tables):
     tr.stats.starttime = obspy.UTCDateTime(ns=tr.stats.starttime.ns + 1)
     with pytest.raises(ValueError, match='no match'):
         associate(tr, tables, time_tolerance=0)
+
+
+def test_fractional_nanosecond_tolerance_is_not_rounded_up(tables):
+    tolerance = Decimal('0.0000000019')
+    tr = trace()
+    start_ns = tr.stats.starttime.ns
+    tr.stats.starttime = obspy.UTCDateTime(ns=start_ns + 1)
+    associate(tr, tables, time_tolerance=tolerance)
+    assert tr.stats.geocsv.association.waveform_start_offset_seconds == 1e-9
+
+    tr = trace()
+    tr.stats.starttime = obspy.UTCDateTime(ns=start_ns + 2)
+    with pytest.raises(ValueError, match='no match'):
+        associate(tr, tables, time_tolerance=tolerance)
+
+
+@pytest.mark.parametrize('year', ['1600', '2300'])
+def test_associate_matches_epochs_outside_pandas_nanosecond_range(year):
+    stamp = f'{year}-01-01T00:00:00.123456Z'
+    content = SYNTHETIC_SOURCE.read_bytes().replace(
+        b'2025-01-01T00:00:00.123456Z', stamp.encode())
+    tables = geocsv.read(content, datetime_timezone='Pacific/Honolulu')
+    tr = trace()
+    tr.stats.starttime = obspy.UTCDateTime(stamp)
+    start_ns = tr.stats.starttime.ns
+
+    associate(tr, tables, time_tolerance=0)
+
+    attached = tr.stats.geocsv
+    assert attached.source_index == 1
+    assert attached.association.waveform_start_offset_seconds == 0
+    assert attached.association.max_sample_grid_offset.seconds == 0
+    source, = attached.association.coverage_segments
+    assert source.starttime.ns == start_ns
+    assert source.endtime.ns == start_ns + 150_000_000
 
 
 def test_writer_rounding_boundary_preserves_both_input_times(tables):

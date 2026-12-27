@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.31.3"
+__version__ = "0.31.4"
 
 __all__ = [
     "__version__",
@@ -51,7 +51,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     time_tolerance : float, optional
         Inclusive absolute start/containment tolerance in seconds. Default 0.001
         is 1 millisecond; zero requires exact times. Must be finite and nonnegative.
-        Comparisons retain UTC nanoseconds, independent of timestamp spelling.
+        Comparisons use integer UTC nanoseconds across the reader's date range.
     allow_first_segment : bool, optional
         Default False requires the original segment's sample count. True permits
         a clipped or combined window with one source segment containing its start
