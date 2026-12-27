@@ -1,0 +1,61 @@
+# Production release audit
+
+The default `geocsv.associate()` call requires a unique metadata row by complete SNCL, corrected first-sample time within tolerance, exact sample count, and compatible rate. The count and rate checks validate the waveform window against the row. The resulting association identifies the metadata used for the receiver estimate. It makes no claim about the acquisition that supplied each sample.
+
+## Findings
+
+- [x] **Closed — The P0006 merge-and-trim case is consistent with metadata association.** The paired P0006 DET and REQ MiniSEED fixtures were merged with ObsPy and trimmed to the original DET bounds. The trimmed trace differed from the DET original at **4,192 of 4,768 samples**. Default association returned `single_segment` and used row 237. The result identifies the unique row that matched the trace header and supplied the receiver estimate at the source segment’s first sample.
+
+  The physical receiver has one position at a given instant. GeoCSV supplies estimates at source segment starts, and overlapping rows can have different start epochs, estimated positions, or pressure availability. In the frozen testing snapshot, **817 of 43,346 waveform rows** had overlapping same-SNCL time intervals before rate or grid compatibility checks. Rejection on overlap alone would also exclude genuine originals. Strict matching still rejects a combined trace whose header has no qualifying row. Source Q/D and MiniSEED quality remain independent observations. An EarthScope M flag cannot resolve the sample lineage. [Association rules](../reference/association-details.md#matching-original-traces) · [Data quality](../reference/mermaid-data-quality.md#association-and-archive-quality) · [P0006 fixture](../tests/fixtures/association/P0006_20180713_earthscope/README.md)
+
+- [ ] **Blocker — Download provenance can describe different bytes from those parsed.** `read()` verifies a saved file, closes it, then opens it again for parsing. Replacing it between those operations with a valid payload containing a different latitude produced a table carrying the original SHA-256. A publicly constructed in-memory `GeoCSVFetchResult` also attached the original digest to the changed payload.
+
+  **Minimal fix.** Verify and parse the same byte snapshot for both result types. Test replacement between verification and parsing, and reject mismatched in-memory content. [`_read.py`, `read`](../src/mermaid/geocsv/_read.py#L225) · [`_fetch.py`, `_verify_file`](../src/mermaid/geocsv/_fetch.py#L355)
+
+- [ ] **High — Strict matching can accept a last sample more than half an interval off-grid.** The absolute rate tolerance is independent of duration. A synthetic 24-hour, 2.5 Hz trace passed with an exact start and count, a source rate of 2.500009 Hz, and **311 ms** of last-sample disagreement. Half a waveform interval was **200 ms**. The report measured the discrepancy and the call succeeded. This follows the current documented rule and is a gap in what strict acceptance guarantees.
+
+  **Minimal fix.** Keep the existing start and rate tolerances, and also reject strict matches whose paired last samples differ by half a waveform interval or more. Check the resulting threshold against the pinned original corpus. [`_associate.py`, `_association_details` and `associate`](../src/mermaid/geocsv/_associate.py#L137) · [Association rules](../reference/association-details.md)
+
+- [ ] **High — A routine pandas operation silently falsifies row citations.** Filtering to P0006 row 237 and calling `reset_index(drop=True)` preserved `table.attrs["geocsv"]`. Association then reported source index **0**, physical line **15**, for metadata actually read from line **252**. The API requires callers to preserve source indices. It accepts this operation and emits a plausible citation.
+
+  **Minimal fix.** Preflight a uniquely indexed, integer `source_index` with an entry in the source line map for each waveform row. Reject the usual index-reset case while accepting filtering and sorting that preserve original indices. Document that those checks cannot authenticate arbitrary edits to DataFrame values. [`_associate.py`, `associate` preflight](../src/mermaid/geocsv/_associate.py#L253) · [Attachment construction](../src/mermaid/geocsv/_associate.py#L448)
+
+- [ ] **High — An interrupted manifest write can make a valid fetch fail on every retry.** The manifest is written directly at its final path. A simulated write persisted 10 bytes and raised `OSError`. The next fetch of the same release raised `FileExistsError`. Concurrent clients can also encounter an incomplete manifest or lose the publish race even when their bytes agree.
+
+  **Minimal fix.** Write the manifest to a same-directory temporary file and publish it exclusively after it is complete. If another client wins the race, verify and reuse the winner for both manifests and CSV files. [`_fetch.py`, `fetch`](../src/mermaid/geocsv/_fetch.py#L223)
+
+- [ ] **High — SAC validation leaves a downstream timing gap.** On the P0006 DET fixture, default ObsPy SAC read-back moved the last sample **1.791 ms earlier**. With `round_sampling_interval=False`, the difference was **8.554 µs later**. The prior scientific audit recorded **91.717 ms** of default-reader drift for a longer P0057 window. The publisher checks first-sample time and the stored interval. It has no explicit last-sample acceptance limit for the reader used in an analysis.
+
+  **Minimal fix.** Measure and enforce last-sample error against the paper’s timing budget using its actual SAC reader settings. For combined SAC products, retain the anchor and coverage report alongside the file. The prior audit found **364.4 m** between the first and last contributing position estimates in one accepted P0019 window, and SAC preserves only the anchor coordinates. [Publisher `validate_snapshot.py`](https://github.com/Bathymetrix/mermaid-publisher/blob/main/scripts/geocsv/validate_snapshot.py#L27) · [Prior scientific audit](../notes/pphc-scientific-fitness-audit-2026-12-01.md#where-one-receiver-position-represents-a-longer-window)
+
+- [ ] **Medium — Association depends on ambient numerical state and a narrower timestamp range than the reader.** A valid year-2300 waveform row parsed at microsecond precision, then raised a bare `OverflowError` during association preflight. Separately, setting the caller’s Decimal precision to 12 turned an unchanged, valid P0006 match into `no match`.
+
+  **Minimal fix.** Convert accepted timestamps to integer UTC nanoseconds without pandas’ int64 nanosecond limit, or explicitly reject unsupported dates with source context. Use integer arithmetic for timestamp bounds and an explicit local Decimal context for grid calculations. [`_read.py`, `_read_datasets`](../src/mermaid/geocsv/_read.py#L465) · [`_associate.py`, `associate`](../src/mermaid/geocsv/_associate.py#L294)
+
+- [ ] **Medium — Edited waveform rows with invalid start times can be skipped silently.** The reader rejects missing and timezone-naive waveform starts. After parsing, a caller can edit `derived_time` while retaining the original GeoCSV provenance. Removing P0006 row 238’s start still allowed the same-SNCL DET trace to attach row 237 without a warning. The result cannot establish whether the skipped row would have affected the match. This skip is documented and is tested when another row matches and when no match exists.
+
+  **Minimal fix.** For waveform rows with the SNCL of a supplied trace, raise on missing or timezone-naive starts before matching. Include the source, row index, and physical line. Update the association reference and the existing tests if the policy changes. [`_associate.py`, `associate`](../src/mermaid/geocsv/_associate.py#L294) · [Association rules](../reference/association-details.md#matching-original-traces) · [Existing tests](../tests/test_associate.py#L244)
+
+- [ ] **Medium — A finite pressure value can produce an infinite SAC depth.** The parser accepted a malformed but finite `1e41` mbar waveform pressure. Association projected `1e39` m and ObsPy wrote `stdp=inf` with a warning.
+
+  **Minimal fix.** Reject depths that cannot be stored as finite float32 before attaching SAC headers. Preserve explicit zero and the existing undefined-depth convention for REQ rows. [`_associate.py`, `_sac_header`](../src/mermaid/geocsv/_associate.py#L53)
+
+- [ ] **Medium — Fetch controls and CI inputs leave avoidable operational exposure.** `_get_json()` reads the entire pointer or manifest response into memory. The documented socket timeout allows a response that keeps making progress to run beyond that interval. The initial URL check also leaves redirects to `urllib` without enforcing HTTPS end to end. Separately, CI uses movable major-version action tags.
+
+  **Minimal fix.** Bound control-document size, reject HTTPS-to-HTTP redirects before following them, and pin CI actions to reviewed commits. Retain the existing payload byte-count and checksum checks. [`_fetch.py`, URL validation](../src/mermaid/geocsv/_fetch.py#L177) · [`_get_json`](../src/mermaid/geocsv/_fetch.py#L299) · [CI workflow](../.github/workflows/tests.yml#L19) · [Python `urllib` reference](https://docs.python.org/3.14/library/urllib.request.html) · [GitHub Actions security reference](https://docs.github.com/en/actions/reference/security/secure-use)
+
+## Verification
+
+**344 tests passed** against the checkout and **344 passed** against a wheel built from the reviewed revision `01b65678c8cf463d0509870fb37eef1f01924981`, using Python 3.14.3 and ObsPy 1.5.1. The read-only ObsPy source reference was `50033e1daf95233cd4f30e95a49c37fd50be2ccd`. Existing tests cover unsorted rows, duplicate and ambiguous matches, inclusive start tolerance, missing coordinates, batch validation before mutation, and the saved EarthScope response.
+
+Association uses the producer’s corrected first-sample epoch and does no interpolation, extrapolation, or waveform retiming. The coordinate mapping uses receiver latitude and longitude in degrees, with approximate station depth in metres positive downward from waveform pressure. The frozen December 23 testing report records **43,363 passing original MiniSEED/SAC pairs** across 103 instruments. The report is bound to an earlier consumer commit and the testing snapshot. The audit checked its manifest binding. A full-corpus rerun on the reviewed wheel remains pending. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/evidence.md#december-23-csv-testing-publication)
+
+## Release verdict
+
+**Not ready.** The reader can attach a verified digest to different parsed bytes. For a joint data release, production scope and licensing also remain open owner decisions. [Hosting status](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md#current-service)
+
+### Release checklist
+
+- [x] **Verify strict matching on the P0006 examples.** Default association rejected the combined window and selected row 237 when the trimmed trace matched that row’s SNCL, start, count, and rate.
+- [ ] **Bind provenance to what was actually used.** Parse the verified byte snapshot, reject lost source indices, and make interrupted and concurrent fetches safe to retry.
+- [ ] **Run the exact release wheel against the frozen corpus and the paper’s analysis workflow.** Evaluate the proposed strict endpoint limit against the original corpus. Record first- and last-sample error under the actual reader settings, and preserve anchor and coverage evidence for any combined waveform used in a result. Describe `single_segment` in the paper as a unique metadata match.
