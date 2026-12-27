@@ -16,11 +16,26 @@ from os import PathLike
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urljoin, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, OpenerDirector, Request, build_opener
+
+
+_LATEST_MAX_BYTES = 64 * 1024
+_MANIFEST_MAX_BYTES = 1024 * 1024
 
 
 class GeoCSVFetchError(RuntimeError):
     """Error raised for download, manifest, or file-integrity failures."""
+
+
+class _HTTPSRedirectHandler(HTTPRedirectHandler):
+    """Keep HTTPS requests on HTTPS across redirects."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        scheme = urlsplit(newurl).scheme
+        if req.type == "https" and scheme != "https":
+            fp.close()
+            raise GeoCSVFetchError(f"{req.full_url}: refusing redirect from HTTPS to {scheme}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 @dataclass(frozen=True)
@@ -127,7 +142,8 @@ def fetch(
         identifiers raise before file download or output directory creation.
     base_url : str
         HTTP(S) collection root containing ``latest.json`` and ``releases/``,
-        without a query or fragment. Use HTTPS for public hosting.
+        without a query or fragment. Use HTTPS for public hosting. HTTPS
+        requests only follow HTTPS redirects.
     output_dir : path-like or None, optional
         Default "." saves files and ``manifest.json`` beneath
         ``<output_dir>/<release ID with timestamp colons replaced by hyphens>/``. Missing directories are
@@ -170,6 +186,8 @@ def fetch(
 
     Notes
     -----
+    The JSON response limits are 64 KiB for ``latest.json`` and 1 MiB for
+    the release manifest.
     A failed batch returns no partial list. Previously verified disk files and
     their manifest remain available. Memory results retain all selected bytes.
     Storage, provenance, and protocol details are documented in the reference:
@@ -195,9 +213,11 @@ def fetch(
         if len(set(requested)) != len(requested):
             raise ValueError("instrument_ids must not contain duplicates")
 
+    opener = build_opener(_HTTPSRedirectHandler())
     pointer = None
     if release is None:
-        pointer, _ = _get_json(urljoin(base_url, "latest.json"), timeout)
+        pointer, _ = _get_json(
+            opener, urljoin(base_url, "latest.json"), timeout, max_bytes=_LATEST_MAX_BYTES)
         release = pointer.get("release_id")
         if not _is_release_id(release):
             raise GeoCSVFetchError("latest release_id must be a plain token or UTC timestamp")
@@ -209,7 +229,7 @@ def fetch(
 
     release_component = release.replace(":", "-")
     manifest_url = urljoin(base_url, f"releases/{release_component}/manifest.json")
-    manifest, manifest_bytes = _get_json(manifest_url, timeout)
+    manifest, manifest_bytes = _get_json(opener, manifest_url, timeout, max_bytes=_MANIFEST_MAX_BYTES)
     entries = _check_manifest(manifest, release, manifest_url)
     if pointer is not None and (type(pointer.get("testing_only")) is not bool
                                 or pointer["testing_only"] != manifest["testing_only"]):
@@ -242,13 +262,13 @@ def fetch(
         try:
             if directory is None:
                 with io.BytesIO() as stream:
-                    _download(url, stream, provenance, timeout)
+                    _download(opener, url, stream, provenance, timeout)
                     content = stream.getvalue()
                 results.append(GeoCSVFetchResult(provenance, content=content))
             else:
                 path = directory / entry["filename"]
                 created = _write_new_file(
-                    path, lambda stream: _download(url, stream, provenance, timeout))
+                    path, lambda stream: _download(opener, url, stream, provenance, timeout))
                 if not created:
                     try:
                         _verify_file(path, provenance)
@@ -303,12 +323,14 @@ def _check_component(value, label: str) -> None:
         raise GeoCSVFetchError(f"{label} must be a nonempty, plain URL path component")
 
 
-def _get_json(url: str, timeout: float) -> tuple[dict, bytes]:
+def _get_json(opener: OpenerDirector, url: str, timeout: float, *, max_bytes: int) -> tuple[dict, bytes]:
     try:
-        with urlopen(Request(url, headers={"Accept-Encoding": "identity"}), timeout=timeout) as response:
-            content = response.read()
+        with opener.open(Request(url, headers={"Accept-Encoding": "identity"}), timeout=timeout) as response:
+            content = response.read(max_bytes + 1)
     except (OSError, HTTPException) as exc:
         raise GeoCSVFetchError(f"{url}: {exc}") from exc
+    if len(content) > max_bytes:
+        raise GeoCSVFetchError(f"{url}: JSON response exceeds {max_bytes:,} bytes")
     try:
         value = json.loads(content.decode("utf-8"))
     except (UnicodeError, ValueError) as exc:
@@ -366,11 +388,12 @@ def _verify_file(path: Path, provenance: GeoCSVDownload) -> None:
     _check_integrity(size, checksum, provenance)
 
 
-def _download(url: str, stream, provenance: GeoCSVDownload, timeout: float) -> None:
+def _download(opener: OpenerDirector, url: str, stream, provenance: GeoCSVDownload,
+              timeout: float) -> None:
     checksum = hashlib.sha256()
     size = 0
     try:
-        response = urlopen(Request(url, headers={"Accept-Encoding": "identity"}), timeout=timeout)
+        response = opener.open(Request(url, headers={"Accept-Encoding": "identity"}), timeout=timeout)
     except (OSError, HTTPException) as exc:
         raise GeoCSVFetchError(f"{url}: {exc}") from exc
     with response:

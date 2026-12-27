@@ -21,8 +21,8 @@ See [installation and notebook setup](../docs/installation.md).
 
 ## 1. Download one instrument from latest
 
-`base_url` selects the public testing collection. `output_dir=None` downloads
-into memory without saving a file:
+`base_url` selects the public testing collection. HTTPS requests only follow
+HTTPS redirects. `output_dir=None` downloads into memory without saving a file:
 
 ```python
 from mermaid import geocsv

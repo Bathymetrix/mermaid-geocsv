@@ -2,11 +2,17 @@
 
 from copy import deepcopy
 from dataclasses import FrozenInstanceError
+from email.message import Message
 import hashlib
+from http.server import SimpleHTTPRequestHandler
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import shutil
+from urllib.parse import urlsplit
+from urllib.request import HTTPHandler, HTTPSHandler
+from urllib.response import addinfourl
 
 import pandas as pd
 import pytest
@@ -325,6 +331,75 @@ def test_invalid_json_and_pointer_path(collection):
                                    "manifest": "https://elsewhere/manifest.json"}))
     with pytest.raises(geocsv.GeoCSVFetchError, match="manifest path"):
         geocsv.fetch(base_url=collection.url, output_dir=None)
+
+
+@pytest.mark.parametrize("resource,limit", [
+    ("latest.json", 64 * 1024),
+    ("releases/test-001/manifest.json", 1024 * 1024),
+])
+def test_json_size_limits_are_inclusive_without_content_length(collection, monkeypatch, resource, limit):
+    send_header = SimpleHTTPRequestHandler.send_header
+
+    def omit_content_length(handler, name, value):
+        if handler.path == f"/{resource}" and name.lower() == "content-length":
+            return
+        send_header(handler, name, value)
+
+    monkeypatch.setattr(SimpleHTTPRequestHandler, "send_header", omit_content_length)
+    path = collection.root / resource
+    at_limit = path.read_bytes().ljust(limit, b" ")
+    path.write_bytes(at_limit)
+    result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=None)
+    assert result.content == (collection.directory / "P0006.csv").read_bytes()
+    if path.name == "manifest.json":
+        assert result.provenance.manifest == at_limit
+
+    path.write_bytes(at_limit + b" ")
+    collection.requests.clear()
+    with pytest.raises(geocsv.GeoCSVFetchError, match=f"JSON response exceeds {limit:,} bytes") as exc:
+        geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+
+    assert f"/{resource}" in str(exc.value)
+    assert collection.requests[-1] == f"/{resource}"
+    assert list(collection.client.iterdir()) == []
+
+
+@pytest.mark.parametrize("resource", [
+    "latest.json", "releases/test-001/manifest.json", "releases/test-001/P0006.csv",
+])
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_https_redirect_policy_applies_to_every_fetch_request(collection, monkeypatch,
+                                                           resource, scheme):
+    base_url = "https://collection.example.test/"
+    redirect_url = f"{scheme}://mirror.example.test/{resource}"
+    requests = []
+
+    def respond(handler, request):
+        assert request.timeout == 12
+        requests.append(request.full_url)
+        headers = Message()
+        if request.full_url == base_url + resource:
+            headers["Location"] = redirect_url
+            response = addinfourl(BytesIO(), headers, request.full_url, 302)
+            response.msg = "Found"
+        else:
+            path = collection.root / urlsplit(request.full_url).path.lstrip("/")
+            response = addinfourl(BytesIO(path.read_bytes()), headers, request.full_url, 200)
+            response.msg = "OK"
+        return response
+
+    monkeypatch.setattr(HTTPHandler, "http_open", respond)
+    monkeypatch.setattr(HTTPSHandler, "https_open", respond)
+    if scheme == "http":
+        with pytest.raises(geocsv.GeoCSVFetchError, match="refusing redirect from HTTPS"):
+            geocsv.fetch("P0006", base_url=base_url, output_dir=None, timeout=12)
+        assert requests[-1] == base_url + resource
+        assert redirect_url not in requests
+    else:
+        result, = geocsv.fetch("P0006", base_url=base_url, output_dir=None, timeout=12)
+        assert redirect_url in requests
+        assert result.content == (collection.directory / "P0006.csv").read_bytes()
+        assert result.provenance.url == base_url + "releases/test-001/P0006.csv"
 
 
 @pytest.mark.parametrize("kwargs", [

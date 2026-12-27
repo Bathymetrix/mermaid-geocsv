@@ -5,15 +5,17 @@ returns a list of immutable `GeoCSVFetchResult` values, one per selected file.
 
 ## Select a snapshot
 
-- `base_url` is the HTTP(S) collection root, without a query or fragment. The
-  public MERMAID collection currently serves testing data.
+- `base_url` is the HTTP(S) collection root, without a query or fragment. HTTPS
+  requests only follow HTTPS redirects. The public MERMAID collection currently
+  serves testing data.
   [Testing collection](https://bathymetrix.com/geocsv/testing/) ·
   [Hosting runbook](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md)
 - `release=None` resolves `latest.json` once and pins the call to that manifest.
   Pass an explicit release ID to bypass latest. Use the literal ID, including
   timestamp colons and fractional digits. Only the URL and local directory
   components replace timestamp colons with hyphens. An unavailable pinned
-  release raises.
+  release raises. The JSON response limits are 64 KiB for `latest.json` and
+  1 MiB for the release manifest. Larger documents raise `GeoCSVFetchError`.
 - `instrument_ids=None` selects all files in manifest order. A string selects
   one instrument and a sequence preserves caller order. IDs are case-sensitive.
   Empty selections, duplicates, and unknown IDs raise before payload downloads.

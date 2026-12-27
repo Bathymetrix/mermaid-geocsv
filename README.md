@@ -100,8 +100,8 @@ associates their metadata, and compares SAC exports with independent fixtures.
 | Plot GeoCSV measurements | Use pandas and Matplotlib downstream. | [06_plotting.md](tutorials/06_plotting.md) | [06_plotting.ipynb](tutorials/06_plotting.ipynb) |
 
 The public testing collection uses immutable, manifest-pinned snapshots.
-`geocsv.fetch` saves complete manifests and payloads and reuses verified local
-copies.
+`geocsv.fetch` limits pointer and manifest size, keeps HTTPS redirects on
+HTTPS, and reuses verified local copies.
 `geocsv.read` verifies the exact bytes it parses from disk or memory fetch
 results. Unit tests serve rc3 fixtures over local HTTP and replay saved
 EarthScope responses.
