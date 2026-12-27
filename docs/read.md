@@ -12,7 +12,7 @@ data records, its `station` must exactly match the manifest's instrument ID,
 including case. A mismatch raises `GeoCSVFetchError`. Saved fetch results
 are read once into memory for verification and parsing. The local file
 basename can differ from the manifest filename. Bare paths and bytes carry
-no download provenance.
+no download provenance. Pass bare paths or bytes individually.
 
 ```python
 from mermaid import geocsv

@@ -169,8 +169,10 @@ def test_valid_gregorian_epochs_outside_nanosecond_storage_range(year):
 
 @pytest.mark.parametrize('declaration', [b'unknown schema', b'MERMAID GeoCSV v1.0.0-rc2'])
 def test_unsupported_schema_declaration_rejected(declaration):
-    with pytest.raises(geocsv.GeoCSVError, match='schema'):
+    with pytest.raises(geocsv.GeoCSVError, match='line 2: unsupported schema') as exc:
         geocsv.read(payload().replace(b'MERMAID GeoCSV v1.0.0-rc3', declaration))
+    assert declaration.decode() in str(exc.value)
+    assert 'Expected MERMAID GeoCSV v1.0.0-rc3' in str(exc.value)
 
 
 def test_header_padding_is_normalized_without_trimming_data_or_raw_comments():
@@ -306,7 +308,7 @@ def test_byte_input_uses_same_parser_and_no_invented_provenance():
         geocsv.read(b"# MERMAID GeoCSV schema: 1.0.0\n#opaque: \xff\n")
     with pytest.raises(geocsv.GeoCSVError, match="LF or CRLF"):
         geocsv.read(FIXTURE.with_name('typed.csv').read_bytes()[:-1])
-    with pytest.raises(TypeError, match="GeoCSVFetchResult"):
+    with pytest.raises(TypeError, match=r"source\[0\].*GeoCSVFetchResult.*Pass local paths"):
         geocsv.read([FIXTURE.with_name('typed.csv')])
 
 

@@ -178,8 +178,10 @@ def test_later_merged_count_failure_leaves_entire_batch_unchanged(tables):
     second.data = np.arange(11, dtype=np.float32)
     stream = obspy.Stream([first, second])
     before = [tr.copy() for tr in stream]
-    with pytest.raises(ValueError, match='requires exactly npts=11'):
+    with pytest.raises(ValueError, match=r'requires exactly npts=11.*\[10, 11\)') as exc:
         associate(stream, tables, allow_first_segment=True)
+    assert "Last source range [4, 10)" in str(exc.value)
+    assert "'source_index': 8, 'source_line': 19" in str(exc.value)
     for tr, original in zip(stream, before):
         assert tr.stats == original.stats
         np.testing.assert_array_equal(tr.data, original.data)
@@ -211,8 +213,16 @@ def test_combined_window_requires_gap_free_grid_coverage(tables, problem):
         tables[0].loc[7, 'sample_count'] = 60000
         tr.data = np.arange(60004, dtype=np.float32)
     before = tr.copy()
-    with pytest.raises(ValueError, match='source coverage'):
+    with pytest.raises(ValueError, match='source coverage') as exc:
         associate(tr, tables, allow_first_segment=True)
+    if problem == 'gap':
+        message = str(exc.value)
+        assert message.count(tr.id) == 1
+        assert 'missing waveform range [4, 5)' in message
+        assert 'Previous source range [0, 4)' in message
+        assert "'source_index': 1, 'source_line': 12" in message
+        assert 'Next source range [5, 11)' in message
+        assert "'source_index': 7, 'source_line': 18" in message
     assert tr.stats == before.stats
     np.testing.assert_array_equal(tr.data, before.data)
 

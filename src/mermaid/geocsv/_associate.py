@@ -47,11 +47,11 @@ def _invalid_timing_fields(time, count, rate):
     return problems
 
 
-def _coordinates(trace, record, metadata):
+def _coordinates(context, record, metadata):
     missing = [field for field in ("estimated_latitude", "estimated_longitude")
                if pd.isna(record.get(field, pd.NA))]
     if missing:
-        raise ValueError(f"{trace.id}: coordinate projection requires both estimated_latitude "
+        raise ValueError(f"{context}: coordinate projection requires both estimated_latitude "
                          f"and estimated_longitude; missing {', '.join(missing)}")
     projected = {}
     for field, key, unit, lower, upper in (
@@ -59,30 +59,43 @@ def _coordinates(trace, record, metadata):
         ("estimated_longitude", "longitude", "degrees_east", -180, 180),
     ):
         value = record[field]
-        if metadata.field_units.get(field) != unit:
-            raise ValueError(f"{trace.id}: {field} requires declared units {unit}")
-        if not isfinite(float(value)) or not lower <= value <= upper:
-            raise ValueError(f"{trace.id}: invalid {field} {value!r}")
-        projected[key] = float(value)
+        declared_unit = metadata.field_units.get(field)
+        if declared_unit != unit:
+            raise ValueError(f"{context}: {field} requires declared units {unit}, got {declared_unit!r}")
+        try:
+            coordinate = float(value)
+            valid = isfinite(coordinate) and lower <= value <= upper
+        except (ValueError, TypeError, OverflowError):
+            valid = False
+        if not valid:
+            raise ValueError(f"{context}: invalid {field} {value!r}, expected a finite number "
+                             f"in [{lower}, {upper}] {unit}")
+        projected[key] = coordinate
     return AttribDict(projected)
 
 
-def _sac_header(trace, record, metadata, coordinates):
+def _sac_header(trace, context, record, metadata, coordinates):
     """Create ObsPy's fresh SAC baseline plus the available station fields."""
     pressure = record.get("measured_pressure")
     if pressure is None or pd.isna(pressure):
         quality = record.get("data_quality")
         if not isinstance(quality, str) or quality != "D":
-            raise ValueError(f"{trace.id}: missing measured_pressure; "
+            raise ValueError(f"{context}: missing measured_pressure; "
                              "only REQ source rows (data_quality D) may omit depth")
         depth = -12345.0  # SAC undefined when the source record has no pressure.
     else:
-        if metadata.field_units.get("measured_pressure") != "mbar":
-            raise ValueError(f"{trace.id}: measured_pressure requires declared units mbar")
+        declared_unit = metadata.field_units.get("measured_pressure")
+        if declared_unit != "mbar":
+            raise ValueError(f"{context}: measured_pressure requires declared units mbar, "
+                             f"got {declared_unit!r}")
         max_pressure_mbar = 1_125_000  # 1,125 bar
-        if not 0 <= pressure <= max_pressure_mbar:
+        try:
+            valid = 0 <= pressure <= max_pressure_mbar
+        except TypeError:
+            valid = False
+        if not valid:
             raise ValueError(
-                f"{trace.id}: SAC depth requires measured_pressure between 0 and "
+                f"{context}: SAC depth requires measured_pressure between 0 and "
                 f"{max_pressure_mbar:,} mbar inclusive, got {pressure!r}")
         # MERMAID station depth for SAC stdp: 100 mbar = 1 dbar, approximately 1 m.
         # This station projection supplies no earthquake-source (ev*) metadata.
@@ -192,19 +205,26 @@ def _association_details(trace, anchor, association_type, ranges):
     })
 
 
+def _coverage_range_context(coverage_range):
+    if coverage_range is None:
+        return "none"
+    (dataset_index, record_index, _, metadata), _, start, stop = coverage_range
+    return f"[{start}, {stop}) from {_record_context(dataset_index, record_index, metadata)}"
+
+
 def _validate_coverage(trace, overlapping):
     """Return clipped source ranges with unambiguous, gap-free grid coverage."""
     rate = Decimal(str(trace.stats.sampling_rate))
-    intervals = []
     ranges = []
     for dataset_index, record_index, record, metadata in overlapping:
-        context = (f"{trace.id}: source coverage "
-                   f"{_record_context(dataset_index, record_index, metadata)}")
+        context = f"source coverage {_record_context(dataset_index, record_index, metadata)}"
         count, source_rate = record["sample_count"], record["sample_rate"]
         if (not trace.stats.sampling_rate - SAMPLE_RATE_TOLERANCE_HZ
                 <= float(source_rate)
                 <= trace.stats.sampling_rate + SAMPLE_RATE_TOLERANCE_HZ):
-            raise ValueError(f"{context}: incompatible sample_rate={source_rate}")
+            raise ValueError(f"{context}: incompatible sample_rate={source_rate} Hz "
+                             f"for waveform sampling_rate={trace.stats.sampling_rate} Hz "
+                             f"within {SAMPLE_RATE_TOLERANCE_HZ} Hz")
         offset_ns = _timestamp_ns(record["derived_time"]) - trace.stats.starttime.ns
         first_sample = round(Decimal(offset_ns) * rate / NANOSECONDS_PER_SECOND)
         stop_sample = first_sample + int(count)
@@ -226,19 +246,25 @@ def _validate_coverage(trace, overlapping):
             if abs(displacement) > Decimal("0.5"):
                 raise ValueError(f"{context}: retained sample {sample} is off the waveform "
                                  "sample grid by more than half a sample interval")
-        intervals.append((clipped_first, clipped_stop))
         ranges.append(((dataset_index, record_index, record, metadata),
                        first_sample, clipped_first, clipped_stop))
     covered = 0
-    for first_sample, stop_sample in sorted(intervals):
+    previous_range = None
+    for coverage_range in sorted(ranges, key=lambda item: (item[2], item[3])):
+        _, _, first_sample, stop_sample = coverage_range
         if first_sample > covered:
-            raise ValueError(f"{trace.id}: source coverage has a gap at sample {covered}; "
-                             f"next source range begins at {first_sample}")
-        covered = max(covered, stop_sample)
+            raise ValueError(f"source coverage has a gap at sample {covered} "
+                             f"(missing waveform range [{covered}, {first_sample})). "
+                             f"Previous source range {_coverage_range_context(previous_range)}. "
+                             f"Next source range {_coverage_range_context(coverage_range)}.")
+        if stop_sample > covered:
+            covered = stop_sample
+            previous_range = coverage_range
     if covered != trace.stats.npts:
-        raise ValueError(f"{trace.id}: source coverage contains {covered} unique samples "
+        raise ValueError(f"source coverage contains {covered} unique samples "
                          f"after clipping and overlap removal; requires exactly "
-                         f"npts={trace.stats.npts}")
+                         f"npts={trace.stats.npts}. Missing waveform range [{covered}, {trace.stats.npts}). "
+                         f"Last source range {_coverage_range_context(previous_range)}.")
 
     return ranges
 
@@ -270,17 +296,29 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     else:
         raise TypeError("waveforms must be an ObsPy Trace or Stream")
 
+    if isinstance(tables, pd.DataFrame):
+        raise TypeError("tables must contain pandas DataFrames from geocsv.read. "
+                        "Pass the list returned by geocsv.read or wrap a single table as [table].")
+    try:
+        indexed_tables = enumerate(tables)
+    except TypeError as exc:
+        raise TypeError(f"tables must contain pandas DataFrames from geocsv.read, "
+                        f"got {type(tables).__name__}") from exc
+
     destinations = (("geocsv", "coordinates", "sac") if create_sac_header
                     else ("geocsv", "coordinates"))
     for trace in traces:
         for key in destinations:
             if key in trace.stats:
                 raise ValueError(f"{trace.id}: stats.{key} already exists; "
-                                 "association requires absent destination containers")
+                                 "use a trace without this destination, such as a fresh waveform")
     datasets = []
     seen_events = {}
     required = set(IDENTITY) | {"derived_time", "sample_rate", "sample_count"}
-    for dataset_index, table in enumerate(tables):
+    for dataset_index, table in indexed_tables:
+        if not isinstance(table, pd.DataFrame):
+            raise TypeError(f"tables[{dataset_index}] must be a pandas DataFrame from geocsv.read, "
+                            f"got {type(table).__name__}")
         metadata = table.attrs.get("geocsv")
         if "type" not in table:
             continue
@@ -304,8 +342,10 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
                 raise ValueError(
                     f"dataset {dataset_index} ({_source_name(metadata)}): source_index "
                     f"{source_index!r} is absent from the GeoCSV source line map")
-        if metadata.field_units.get("sample_rate") != "hertz":
-            raise ValueError(f"dataset {dataset_index}: sample_rate requires declared units hertz")
+        declared_unit = metadata.field_units.get("sample_rate")
+        if declared_unit != "hertz":
+            raise ValueError(f"dataset {dataset_index} ({_source_name(metadata)}): "
+                             f"sample_rate requires declared units hertz, got {declared_unit!r}")
         reserved = {"source_index", "source_line", "dataset_index", "metadata",
                     "association"} & set(table.columns)
         if reserved:
@@ -383,7 +423,8 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         if not len(trace.data):
             raise ValueError(f"{trace.id}: association requires nonempty loaded samples")
         if trace.stats.npts != len(trace.data):
-            raise ValueError(f"{trace.id}: npts differs from data length; load the samples")
+            raise ValueError(f"trace {trace_index} {trace.id}: npts={trace.stats.npts} differs "
+                             f"from data length {len(trace.data)}. Load the waveform samples.")
         rate = trace.stats.sampling_rate
         if not isfinite(rate) or rate <= 0:
             raise ValueError(f"{trace.id}: sampling_rate must be finite and positive")
@@ -476,13 +517,14 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     plans = []
     for trace, anchor, association_type, ranges in associations:
         dataset_index, record_index, record, metadata = anchor
+        context = f"{trace.id}: source {_record_context(dataset_index, record_index, metadata)}"
         attachment = AttribDict({**record.to_dict(), "source_index": record_index,
                                  "source_line": metadata.line_numbers.get(record_index),
                                  "dataset_index": dataset_index, "metadata": metadata,
                                  "association": _association_details(
                                      trace, anchor, association_type, ranges)})
-        coordinates = _coordinates(trace, record, metadata)
-        headers = _sac_header(trace, record, metadata, coordinates) if create_sac_header else None
+        coordinates = _coordinates(context, record, metadata)
+        headers = _sac_header(trace, context, record, metadata, coordinates) if create_sac_header else None
         plans.append((trace, attachment, coordinates, headers))
 
     for trace, attachment, coordinates, headers in plans:

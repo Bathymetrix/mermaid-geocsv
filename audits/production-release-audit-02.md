@@ -6,7 +6,7 @@
 
 - **Correctness, closed in 0.31.8.** At the audited revision, a successful verified download and parse could produce a P0045 table carrying P0006 download provenance. See PR-01 for the fix and verification.
 - **Production evidence, deferred.** The documented complete validation run used consumer 0.31.0. Exact-candidate corpus, gate and paper-workflow verification are deferred until a production release candidate is identified. See PR-02.
-- **Public artifacts.** The source distribution includes tests that cannot collect from that archive. The repository also needs explicit redistribution and citation terms for its reference assets and data fixtures. See PR-03 and PR-04.
+- **Public artifacts, deferred.** Revisit the completeness of the source distribution before preparing public distributions, and fixture and reference terms before making those assets public. See PR-03 and PR-04.
 
 The verdict covers production software and the coordinated data and paper release. The corpus, paper and production-activation gates in PR-02 apply to the coordinated release. PR-01 and PR-03 also apply to a standalone software release. PR-04 applies whenever the public repository or a distribution includes the affected assets.
 
@@ -79,11 +79,15 @@ No Critical finding was established in the audited scope.
 
 #### PR-03 — The sdist ships an incomplete test suite
 
+**Status — Deferred until preparing public distribution artifacts.**
+
 **Medium · Tests, onboarding and release polish.** CI constructs a minimal source tree and tests the installed wheel using the Git checkout’s tests and fixtures. The default sdist contains `tests/test_*.py` but omits `tests/associate_examples.py`, `tests/conftest.py`, the fixtures and tutorials. The extracted archive built a working wheel, then produced five test collection errors. This is a broken source-distribution verification experience for external packagers and contributors. [Packaging setup](../pyproject.toml#L1) · [CI staging and test inputs](../scripts/check_installation.py#L23) · [Shared test helper import](../tests/test_associate_windows.py#L9) · [Tutorial fixture load](../tests/test_tutorials.py#L13)
 
 **Fix and verification.** Explicitly include a complete authorized test bundle and the files it exercises, or ship a lean sdist with a clear link to the corresponding Git revision for tests. Build both artifacts from a clean revision, inspect their inventories and verify the documented test path from the extracted distribution. Preserve the lean wheel.
 
 #### PR-04 — Public fixture terms and machine-local provenance need review
+
+**Status — Deferred until preparing to publish a repository or distribution that includes these assets.**
 
 **Medium · Security, hygiene and documentation.** The repository tracks producer CSVs, original and replayed waveform bytes, and `reference/GeoCSV_v2.0.4.pdf`. Fixture documentation records origin and hash provenance. The README’s single MIT license badge leaves the fixture and reference redistribution terms and citation requirements unspecified in the audited checkout. The site runbook distinguishes the software license from the data license. Three portable fixture manifests contain 12, 8 and 26 absolute home-directory values respectively, as counted in the local manifest scan. The wheel excluded these assets. This is an unresolved publication check for the public repository. The scan establishes the presence of machine-local paths, and the fixture provenance remains reproducible through source revisions and hashes. [README license badge](../README.md#L3) · [Fixture provenance](../data/fixtures/schema-1.0.0-rc3/README.md#L3) · [Reference asset](../notes/open-questions.md#L3) · [Tutorial fixture manifest](../data/fixtures/P0006/waveforms/manifest.json#L14) · [P0006 test manifest](../tests/fixtures/association/P0006_20180713_earthscope/manifest.json#L42) · [P0045 test manifest](../tests/fixtures/association/P0045_20220115/manifest.json#L7) · [Site licensing status](https://github.com/Bathymetrix/bathymetrix-site/blob/94b9d8b290b9634f4699bd2665aa33b52705910e/docs/geocsv-hosting.md#L37-L42)
 
@@ -94,6 +98,8 @@ No Critical finding was established in the audited scope.
 **Medium · Public API and ergonomics.** The read guide encourages `table, = geocsv.read(...)` for a single dataset. Passing that table directly to `associate` reaches `enumerate(tables)` and raises `AttributeError: 'str' object has no attribute 'attrs'`. The documented API requires a list, so this is an error-reporting gap. Separately, the synthetic combined-window gap case raises `trace 0 MH.SYN01.00.BDH: MH.SYN01.00.BDH: source coverage has a gap at sample 4; next source range begins at 5`. The trace is unchanged, but the message omits candidate record indices and physical lines. The tests check rejection and atomicity, leaving that diagnostic unpinned. [Read example](../docs/read.md#L14) · [Association contract](../docs/associate.md#L3) · [Table preflight](../src/mermaid/geocsv/_associate.py#L280) · [Gap branch and caller](../src/mermaid/geocsv/_associate.py#L232) · [Gap test](../tests/test_associate_windows.py#L188)
 
 **Fix and verification.** Raise an actionable argument error for a bare table or a non-table element, with guidance to pass the list returned by `read` or wrap a selected table. Include the adjacent source ranges and their record lines in gap errors, and include the trace identifier once. Test both errors with the public API and verify that no destination appears on failure.
+
+**Closed in 0.31.9.** `associate` raises `TypeError` with the expected input for a bare table, a noniterable table argument, or a non-table element. Coverage errors identify the missing sample range and cite the source rows that bound it when available. Coordinate and SAC projection errors identify the matched row and physical line. The review also improved errors for invalid read batches, malformed schema declarations, and inconsistent latest pointers. Focused tests exercised the diagnostics and verified that failed associations leave the input traces unchanged. The full suite passed **393 tests**, with six existing noninteractive plotting warnings. [Table argument tests](../tests/test_associate.py#L30) · [Coverage tests](../tests/test_associate_windows.py#L176) · [Projection tests](../tests/test_associate_sac.py#L104) · [Pointer test](../tests/test_fetch.py#L99) · [Schema test](../tests/test_read.py#L170)
 
 ### Low / Polish
 
@@ -117,7 +123,7 @@ No Critical finding was established in the audited scope.
 
 ## 5. Craftsmanship and release scorecard
 
-The scorecard describes the audited revision. PR-01 records the subsequent correctness fix.
+The scorecard describes the audited revision. PR-01 and PR-05 record subsequent fixes.
 
 | Pillar | Status | Assessment |
 | --- | --- | --- |
@@ -131,6 +137,6 @@ The scorecard describes the audited revision. PR-01 records the subsequent corre
 ## 6. Prioritized pre-publish action plan
 
 1. **Completed in 0.31.8.** Bind the requested instrument, manifest filename and parsed Station. PR-01 records the disk and memory regressions and the positive end-to-end case.
-2. **Set the public artifact scope.** Resolve fixture and reference redistribution and citation, choose the sdist test policy, and finish package links and release notes. Verify the resulting wheel and source archive, then run the supported CI matrix against the clean release revision.
-3. **Close usability fixes that matter on the first run.** Make association misuse and coverage gaps actionable, and document disk storage requirements. Keep structural edits local to the behavior being changed.
+2. **Set the public artifact scope.** PR-03 and PR-04 are deferred. Before public distribution, resolve fixture and reference redistribution and citation and choose the sdist test policy. Finish package links and release notes, verify the resulting wheel and source archive, and run the supported CI matrix against the clean release revision.
+3. **Close usability fixes that matter on the first run.** PR-05 was completed in 0.31.9. Document disk storage requirements under PR-08.
 4. **Deferred until there is a production release candidate.** Record production acceptance against the final wheel, including artifact hashes, dependency versions and run outputs. Complete corpus and publisher gate verification and the paper’s timing and coverage checks. Obtain release and production-data authorization before activation.

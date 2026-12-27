@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.31.8"
+__version__ = "0.31.9"
 
 __all__ = [
     "__version__",
@@ -82,8 +82,8 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     ImportError
         ObsPy is unavailable; install ``mermaid-geocsv[obspy]``.
     TypeError
-        The waveform argument is not an ObsPy Trace or Stream, or either boolean
-        option is not a bool.
+        Unsupported waveform type, ``tables`` argument or table element,
+        or non-boolean option.
     ValueError
         Inputs, provenance, or destinations are invalid, matching is absent or
         ambiguous, source coverage is incomplete, or a projection is invalid.

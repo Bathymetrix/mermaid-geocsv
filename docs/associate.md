@@ -7,7 +7,8 @@ attaches MERMAID receiver metadata in place to a MiniSEED-derived ObsPy
 returned by [read](read.md), with source indices and metadata intact. Filtering
 and sorting are supported when they preserve the original `source_index`
 labels and name. Resetting the index with `reset_index(drop=True)` raises
-`ValueError` for a table with waveform rows.
+`ValueError` for a table with waveform rows. If you unpacked the list as
+`table, = geocsv.read(...)`, pass `[table]` to `associate`.
 
 ## Matching
 
@@ -34,8 +35,12 @@ or sample rate raises `ValueError` with the source row and line.
 Repeated traces may match the same row. Source quality and MiniSEED quality
 are retained independently and do not affect matching. Invalid waveform data,
 absent or ambiguous matches, incomplete coverage, and invalid projections
-raise `ValueError`. Unsupported waveform types or non-boolean flags raise
-`TypeError`. Association validates the entire batch before attaching metadata.
+raise `ValueError`. Coverage gap errors identify the missing waveform sample
+range and cite the adjacent source ranges when available. These ranges use
+zero-based samples and exclude the stop index. Projection errors cite the
+matched CSV data record and physical line. Unsupported waveform or table
+arguments and non-boolean flags raise `TypeError`. Association validates the
+entire batch before attaching metadata.
 
 ## Attachments
 

@@ -220,8 +220,10 @@ def read(
     https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/read.md
     """
     if isinstance(source, (list, tuple)):
-        if any(not isinstance(item, GeoCSVFetchResult) for item in source):
-            raise TypeError("batch input must contain GeoCSVFetchResult values")
+        for index, item in enumerate(source):
+            if not isinstance(item, GeoCSVFetchResult):
+                raise TypeError(f"source[{index}] must be a GeoCSVFetchResult, got "
+                                f"{type(item).__name__}. Pass local paths or bytes individually.")
         return [table for item in source
                 for table in read(item, datetime_timezone=datetime_timezone)]
     download = None
@@ -428,13 +430,17 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
                                   ("lineterminator", r"\n")):
                 if declarations[key].value != expected:
                     raise GeoCSVError(f"line {declarations[key].line_number}: #{key} must be {expected!r}")
-            if declarations["schema"].value != f"MERMAID GeoCSV v{_SCHEMA_VERSION}":
-                raise GeoCSVError(f"unsupported schema; requires MERMAID GeoCSV v{_SCHEMA_VERSION}")
+            schema = declarations["schema"]
+            if schema.value != f"MERMAID GeoCSV v{_SCHEMA_VERSION}":
+                raise GeoCSVError(f"line {schema.line_number}: unsupported schema {schema.value!r}. "
+                                  f"Expected MERMAID GeoCSV v{_SCHEMA_VERSION}.")
             columns = {name: [] for name in _COLUMNS}
+            created = declarations["created"]
             try:
-                _timestamp(declarations["created"].value)
+                _timestamp(created.value)
             except (ValueError, OverflowError) as exc:
-                raise GeoCSVError(f"invalid #created timestamp: {exc}") from exc
+                raise GeoCSVError(f"line {created.line_number}: invalid #created "
+                                  f"timestamp {created.value!r}: {exc}") from exc
             for key in _FIELD_HEADERS & declarations.keys():
                 declaration = declarations[key]
                 values = [value.strip() for value in _csv_record(

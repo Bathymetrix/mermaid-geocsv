@@ -217,13 +217,17 @@ def fetch(
     opener = build_opener(_HTTPSRedirectHandler())
     pointer = None
     if release is None:
-        pointer, _ = _get_json(
-            opener, urljoin(base_url, "latest.json"), timeout, max_bytes=_LATEST_MAX_BYTES)
+        pointer_url = urljoin(base_url, "latest.json")
+        pointer, _ = _get_json(opener, pointer_url, timeout, max_bytes=_LATEST_MAX_BYTES)
         release = pointer.get("release_id")
         if not _is_release_id(release):
-            raise GeoCSVFetchError("latest release_id must be a plain token or UTC timestamp")
-        if pointer.get("manifest") != f"releases/{release.replace(':', '-')}/manifest.json":
-            raise GeoCSVFetchError("latest manifest path must identify its selected release")
+            raise GeoCSVFetchError(f"{pointer_url}: latest release_id must be a plain token "
+                                   f"or UTC timestamp, got {release!r}")
+        expected_path = f"releases/{release.replace(':', '-')}/manifest.json"
+        manifest_path = pointer.get("manifest")
+        if manifest_path != expected_path:
+            raise GeoCSVFetchError(f"{pointer_url}: latest manifest path {manifest_path!r} "
+                                   f"must be {expected_path!r} for release_id {release!r}")
     else:
         if not _is_release_id(release):
             raise ValueError("release must be a plain token or UTC timestamp")
@@ -232,9 +236,12 @@ def fetch(
     manifest_url = urljoin(base_url, f"releases/{release_component}/manifest.json")
     manifest, manifest_bytes = _get_json(opener, manifest_url, timeout, max_bytes=_MANIFEST_MAX_BYTES)
     entries = _check_manifest(manifest, release, manifest_url)
-    if pointer is not None and (type(pointer.get("testing_only")) is not bool
-                                or pointer["testing_only"] != manifest["testing_only"]):
-        raise GeoCSVFetchError("latest and manifest testing_only flags must agree")
+    if pointer is not None:
+        pointer_flag = pointer.get("testing_only")
+        if type(pointer_flag) is not bool or pointer_flag != manifest["testing_only"]:
+            raise GeoCSVFetchError(
+                f"{pointer_url}: latest and manifest testing_only flags must agree as booleans. "
+                f"Latest has {pointer_flag!r}, {manifest_url} has {manifest['testing_only']!r}")
     by_instrument = {entry["instrument_id"]: entry for entry in entries}
     if requested is not None:
         missing = [item for item in requested if item not in by_instrument]

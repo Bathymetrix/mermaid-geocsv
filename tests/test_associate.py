@@ -27,6 +27,20 @@ def test_complete_projection_and_source_snapshot(tables):
     assert tr.stats.geocsv.estimated_latitude == 10
 
 
+@pytest.mark.parametrize('argument, message', [
+    (lambda tables: tables[0], r'wrap a single table as \[table\]'),
+    (lambda tables: [tables[0], 'metadata.csv'], r'tables\[1\].*DataFrame.*got str'),
+    (lambda tables: None, r'tables.*DataFrames.*got NoneType'),
+])
+def test_invalid_tables_argument_explains_expected_input(tables, argument, message):
+    tr = trace()
+    before = tr.copy()
+    with pytest.raises(TypeError, match=message):
+        associate(tr, argument(tables))
+    assert tr.stats == before.stats
+    np.testing.assert_array_equal(tr.data, before.data)
+
+
 @pytest.mark.parametrize('station', ['SYN03', 'SYN04', 'SYN05'])
 def test_incomplete_pair_fails(station, tables):
     tr = trace(station)

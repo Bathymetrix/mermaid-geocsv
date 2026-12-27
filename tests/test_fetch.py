@@ -101,8 +101,10 @@ def test_latest_requires_hyphenated_timestamp_path(collection, component):
         "release_id": "2026-10-21T22:48:33.277Z", "testing_only": True,
         "manifest": f"releases/{component}/manifest.json",
     }), encoding="utf-8")
-    with pytest.raises(geocsv.GeoCSVFetchError, match="manifest path"):
+    with pytest.raises(geocsv.GeoCSVFetchError, match=r"latest\.json: latest manifest path") as exc:
         geocsv.fetch(base_url=collection.url, output_dir=collection.client)
+    assert f"releases/{component}/manifest.json" in str(exc.value)
+    assert "releases/2026-10-21T22-48-33.277Z/manifest.json" in str(exc.value)
     assert collection.requests == ["/latest.json"]
     assert list(collection.client.iterdir()) == []
 

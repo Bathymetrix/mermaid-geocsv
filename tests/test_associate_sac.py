@@ -103,18 +103,23 @@ def test_option_requires_bool(value):
 
 @pytest.mark.parametrize("field,value", [
     ("estimated_latitude", pd.NA), ("estimated_longitude", None), ("estimated_latitude", 91),
-    ("estimated_longitude", -181), ("estimated_latitude", np.inf),
+    ("estimated_longitude", -181), ("estimated_latitude", np.inf), ("estimated_latitude", "unknown"),
     ("measured_pressure", pd.NA), ("measured_pressure", -1), ("measured_pressure", np.inf),
+    ("measured_pressure", "unknown"),
     ("data_quality", pd.NA),
 ])
 def test_invalid_geographic_source_fails_without_mutation(producer_tables, field, value):
     trace, table = event(producer_tables)
-    table.loc[:, field] = value
+    table[field] = value
     if field == "data_quality":
         table.loc[:, "measured_pressure"] = pd.NA
     before = trace.copy()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as exc:
         geocsv.associate(trace, [table], create_sac_header=True)
+    source_index = table.index[0]
+    metadata = table.attrs["geocsv"]
+    assert str(metadata.source_path) in str(exc.value)
+    assert f"'source_index': {source_index}, 'source_line': {metadata.line_numbers[source_index]}" in str(exc.value)
     assert trace.stats == before.stats
     np.testing.assert_array_equal(trace.data, before.data)
 
@@ -159,7 +164,7 @@ def test_declared_units_are_required(producer_tables, field, unit):
     metadata = table.attrs["geocsv"]
     table.attrs["geocsv"] = replace(metadata, field_units={**metadata.field_units, field: unit})
     before = trace.copy()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=rf"{field} requires declared units .*got {unit!r}"):
         geocsv.associate(trace, [table], create_sac_header=True)
     assert trace.stats == before.stats
 
