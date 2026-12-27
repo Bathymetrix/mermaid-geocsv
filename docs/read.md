@@ -6,8 +6,10 @@ pandas DataFrames, one table per file in input order. A single file still
 returns a list.
 
 `source` accepts a local path, UTF-8 bytes, a `GeoCSVFetchResult`, or a list or
-tuple of fetch results. Saved fetch results are reverified before parsing.
-Bare paths and bytes carry no download provenance.
+tuple of fetch results. For each saved or in-memory fetch result, `read`
+checks the byte count and SHA-256 of the bytes it parses. A mismatch raises
+`GeoCSVFetchError`. Saved fetch results are read once into memory for
+verification and parsing. Bare paths and bytes carry no download provenance.
 
 ```python
 from mermaid import geocsv

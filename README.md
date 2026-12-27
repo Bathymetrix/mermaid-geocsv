@@ -97,8 +97,10 @@ associates their metadata, and compares SAC exports with independent fixtures.
 | EarthScope workflow | Download P0006 waveforms, associate metadata, and verify SAC exports. | [05_earthscope.md](tutorials/05_earthscope.md) | [05_earthscope.ipynb](tutorials/05_earthscope.ipynb) |
 | Plot GeoCSV measurements | Use pandas and Matplotlib downstream. | [06_plotting.md](tutorials/06_plotting.md) | [06_plotting.ipynb](tutorials/06_plotting.ipynb) |
 
-The public testing collection uses immutable, manifest-pinned snapshots. Unit
-tests serve rc3 fixtures over local HTTP and replay saved EarthScope responses.
+The public testing collection uses immutable, manifest-pinned snapshots.
+`geocsv.read` verifies the exact bytes it parses from disk or memory fetch
+results. Unit tests serve rc3 fixtures over local HTTP and replay saved
+EarthScope responses.
 See the [hosting runbook](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md).
 
 Further details are available in the [association report reference](reference/association-details.md),

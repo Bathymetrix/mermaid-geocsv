@@ -8,9 +8,9 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
   The physical receiver has one position at a given instant. GeoCSV supplies estimates at source segment starts, and overlapping rows can have different start epochs, estimated positions, or pressure availability. In the frozen testing snapshot, **817 of 43,346 waveform rows** had overlapping same-SNCL time intervals before rate or grid compatibility checks. Rejection on overlap alone would also exclude genuine originals. Strict matching still rejects a combined trace whose header has no qualifying row. Source Q/D and MiniSEED quality remain independent observations. An EarthScope M flag cannot resolve the sample lineage. [Association rules](../reference/association-details.md#matching-original-traces) · [Data quality](../reference/mermaid-data-quality.md#association-and-archive-quality) · [P0006 fixture](../tests/fixtures/association/P0006_20180713_earthscope/README.md)
 
-- [ ] **Blocker — Download provenance can describe different bytes from those parsed.** `read()` verifies a saved file, closes it, then opens it again for parsing. Replacing it between those operations with a valid payload containing a different latitude produced a table carrying the original SHA-256. A publicly constructed in-memory `GeoCSVFetchResult` also attached the original digest to the changed payload.
+- [x] **Fixed in 0.31.1 — Download provenance could describe different bytes from those parsed.** Previously, `read()` verified a saved file, closed it, then opened it again for parsing. Replacing it between those operations with a valid payload containing a different latitude produced a table carrying the original SHA-256. A publicly constructed in-memory `GeoCSVFetchResult` also attached the original digest to the changed payload.
 
-  **Minimal fix.** Verify and parse the same byte snapshot for both result types. Test replacement between verification and parsing, and reject mismatched in-memory content. [`_read.py`, `read`](../src/mermaid/geocsv/_read.py#L225) · [`_fetch.py`, `_verify_file`](../src/mermaid/geocsv/_fetch.py#L355)
+  **Verification.** Both result types now verify and parse the same byte snapshot. The disk regression replaces the path after the binary read and confirms that the parsed latitude and download provenance still describe the verified bytes. The memory regression checks that a same-size payload with a different SHA-256 raises `GeoCSVFetchError`. Both regressions failed before the fix and passed afterward. [`_read.py`, `read`](../src/mermaid/geocsv/_read.py#L226) · [Read integrity regressions](../tests/test_read.py#L320)
 
 - [ ] **High — Strict matching can accept a last sample more than half an interval off-grid.** The absolute rate tolerance is independent of duration. A synthetic 24-hour, 2.5 Hz trace passed with an exact start and count, a source rate of 2.500009 Hz, and **311 ms** of last-sample disagreement. Half a waveform interval was **200 ms**. The report measured the discrepancy and the call succeeded. This follows the current documented rule and is a gap in what strict acceptance guarantees.
 
@@ -48,14 +48,16 @@ The default `geocsv.associate()` call requires a unique metadata row by complete
 
 **344 tests passed** against the checkout and **344 passed** against a wheel built from the reviewed revision `01b65678c8cf463d0509870fb37eef1f01924981`, using Python 3.14.3 and ObsPy 1.5.1. The read-only ObsPy source reference was `50033e1daf95233cd4f30e95a49c37fd50be2ccd`. Existing tests cover unsorted rows, duplicate and ambiguous matches, inclusive start tolerance, missing coordinates, batch validation before mutation, and the saved EarthScope response.
 
+Following the byte verification fix in 0.31.1, **346 tests passed** against the updated checkout and **346 passed** against a locally built wheel.
+
 Association uses the producer’s corrected first-sample epoch and does no interpolation, extrapolation, or waveform retiming. The coordinate mapping uses receiver latitude and longitude in degrees, with approximate station depth in metres positive downward from waveform pressure. The frozen December 23 testing report records **43,363 passing original MiniSEED/SAC pairs** across 103 instruments. The report is bound to an earlier consumer commit and the testing snapshot. The audit checked its manifest binding. A full-corpus rerun on the reviewed wheel remains pending. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/main/docs/geocsv/evidence.md#december-23-csv-testing-publication)
 
 ## Release verdict
 
-**Not ready.** The reader can attach a verified digest to different parsed bytes. For a joint data release, production scope and licensing also remain open owner decisions. [Hosting status](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md#current-service)
+**Not ready for joint production and paper release.** Full-corpus and paper-workflow validation on the exact release wheel remains pending. Production data scope and licensing remain open owner decisions. [Hosting status](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md#current-service)
 
 ### Release checklist
 
 - [x] **Verify strict matching on the P0006 examples.** Default association rejected the combined window and selected row 237 when the trimmed trace matched that row’s SNCL, start, count, and rate.
-- [ ] **Bind provenance to what was actually used.** Parse the verified byte snapshot, reject lost source indices, and make interrupted and concurrent fetches safe to retry.
+- [ ] **Protect source citations and fetch recovery.** Reject lost source indices and make interrupted and concurrent fetches safe to retry.
 - [ ] **Run the exact release wheel against the frozen corpus and the paper’s analysis workflow.** Evaluate the proposed strict endpoint limit against the original corpus. Record first- and last-sample error under the actual reader settings, and preserve anchor and coverage evidence for any combined waveform used in a result. Describe `single_segment` in the paper as a unique metadata match.

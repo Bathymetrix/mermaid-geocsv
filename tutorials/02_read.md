@@ -90,7 +90,8 @@ assert utc_time == local_time
 
 UTF-8 bytes use the same parser as a local path. A table parsed from bare bytes
 has no source path. Pass [fetch results](01_fetch.md) directly to `read` to
-retain download provenance.
+retain download provenance. For each fetch result, `read` checks the byte
+count and SHA-256 of the bytes it parses.
 
 ```python
 memory_table, = geocsv.read(path.read_bytes())

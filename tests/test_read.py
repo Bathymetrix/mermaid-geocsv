@@ -1,6 +1,7 @@
 """Controlled MERMAID profile: structure, typed values and immutable provenance."""
+from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 import csv
 import hashlib
@@ -314,6 +315,45 @@ def test_saved_result_is_reverified_when_read(collection):
     result.path.write_bytes(b"modified after fetch\n")
     with pytest.raises(geocsv.GeoCSVFetchError, match="byte count"):
         geocsv.read(result)
+
+
+def test_saved_result_parses_verified_bytes_after_path_replacement(collection, monkeypatch):
+    result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client)
+    original = result.path.read_bytes()
+    changed = original.replace(b"-14.387562", b"-24.387562")
+    assert changed != original
+    replacement = result.path.with_name("replacement.csv")
+    replacement.write_bytes(changed)
+    original_open = Path.open
+
+    @contextmanager
+    def replace_on_close(stream):
+        with stream:
+            yield stream
+        replacement.replace(result.path)
+
+    def open_with_replacement(path, mode="r", *args, **kwargs):
+        stream = original_open(path, mode, *args, **kwargs)
+        if path == result.path and mode == "rb":
+            return replace_on_close(stream)
+        return stream
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", open_with_replacement)
+        table, = geocsv.read(result)
+
+    assert result.path.read_bytes() == changed
+    assert table.loc[237, "estimated_latitude"] == -14.387562
+    assert table.attrs["geocsv"].source_path == result.path
+    assert table.attrs["geocsv"].download is result.provenance
+
+
+def test_memory_result_with_mismatched_checksum_is_rejected(collection):
+    result, = geocsv.fetch("P0006", base_url=collection.url, output_dir=None)
+    changed = result.content.replace(b"-14.387562", b"-24.387562")
+    assert changed != result.content
+    with pytest.raises(geocsv.GeoCSVFetchError, match="SHA-256"):
+        geocsv.read(replace(result, content=changed))
 
 
 def test_fetched_parser_error_identifies_url(collection):

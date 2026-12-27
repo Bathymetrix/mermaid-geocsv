@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 from datetime import datetime, timezone, tzinfo
 import math
@@ -18,7 +19,7 @@ from typing import TextIO
 
 import pandas as pd
 
-from ._fetch import GeoCSVDownload, GeoCSVFetchResult, _verify_file
+from ._fetch import GeoCSVDownload, GeoCSVFetchResult, _check_integrity
 
 
 @dataclass(frozen=True)
@@ -179,10 +180,10 @@ def read(
     ----------
     source : str, path-like, bytes, GeoCSVFetchResult, list, or tuple
         Local path, UTF-8 bytes, or results returned by ``fetch``. Fetch results
-        retain retrieval provenance; saved files are checked against their byte
-        count and checksum before parsing. Bare paths and bytes do not infer
-        retrieval provenance from adjacent files. Lists and tuples may contain
-        only fetch results.
+        retain retrieval provenance. The bytes parsed for each fetch result
+        are checked against its recorded size and checksum before parsing.
+        Bare paths and bytes do not infer retrieval provenance from adjacent
+        files. Lists and tuples may contain only fetch results.
     datetime_timezone : str or datetime.tzinfo, optional
         Target display timezone accepted by pandas. Default None retains UTC.
         Input timestamps always require the schema's six-digit UTC spelling.
@@ -200,7 +201,7 @@ def read(
     GeoCSVError
         Content is malformed or unsupported, including invalid UTC timestamps.
     GeoCSVFetchError
-        A saved fetch result no longer matches its recorded size or checksum.
+        A fetch result does not match its recorded size or checksum.
     TypeError
         The source type is unsupported, or a batch contains non-fetch results.
     OSError
@@ -223,14 +224,18 @@ def read(
         return [table for item in source
                 for table in read(item, datetime_timezone=datetime_timezone)]
     download = None
+    source_path = None
     if isinstance(source, GeoCSVFetchResult):
         download = source.provenance
         if source.path is not None:
-            _verify_file(source.path, download)
-            source = source.path
+            source_path = Path(source.path).resolve()
+            source = source_path.read_bytes()
         else:
             source = source.content
-    source_path = None
+        if not isinstance(source, bytes):
+            raise TypeError("fetch result content must be bytes")
+        source = bytes(source)
+        _check_integrity(len(source), hashlib.sha256(source).hexdigest(), download)
     if isinstance(source, bytes):
         stream = io.TextIOWrapper(io.BytesIO(source), encoding="utf-8", newline="")
     else:
