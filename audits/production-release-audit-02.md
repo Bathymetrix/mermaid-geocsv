@@ -47,6 +47,10 @@ Audit 01 was archived at the baseline HEAD. Its nine findings were fixed or give
 
 The current review found a manifest/reader contract gap, packaging and repository-publication gaps, and smaller usability issues. The history establishes no introduction date for these findings. The latest documented full-corpus evidence still names 0.31.0. [Publisher evidence](https://github.com/Bathymetrix/mermaid-publisher/blob/bb35d136edbad330c788084ccee769a977f81e2c/docs/geocsv/evidence.md#L49-L70)
 
+**CI follow-up, fixed in 0.31.10.** The Ubuntu Python 3.11–3.14 minimum-dependency jobs crashed in pandas 2.3.3 while association iterated rows containing timezone-aware timestamps outside the nanosecond range. The resolved-dependency jobs passed. An earlier run shows the same crash before the phase refactor. Python 3.12 on macOS with the same minimum pandas and ObsPy versions reproduced the failure. Association now reads matching keys by scalar index, and the existing year-1600 and year-2300 tests pass with the minimum dependencies. [Failed matrix](https://github.com/Bathymetrix/mermaid-geocsv/actions/runs/52210701886) · [Earlier failure](https://github.com/Bathymetrix/mermaid-geocsv/actions/runs/52170427192) · [Source indexing](../src/mermaid/geocsv/_associate.py#L413) · [Epoch regression](../tests/test_associate.py#L349)
+
+On macOS arm64, the installation checker passed the wheel smoke test and all 393 tests in each of the eight Python 3.11–3.14 resolved and minimum dependency cases. The local Python 3.11 runs used `PYTEST_ADDOPTS="-p no:capture"` after that interpreter also crashed on a standalone `import readline`. GitHub Actions verification of the fix remains pending. [Installation checker](../scripts/check_installation.py#L23)
+
 ## 4. Findings by severity
 
 ### Critical

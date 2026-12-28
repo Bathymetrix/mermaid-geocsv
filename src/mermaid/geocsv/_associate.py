@@ -410,9 +410,12 @@ def _index_dataset(dataset_index, event_table, metadata, seen_events, traces, to
         sncl = tuple("" if field == "location" and code == "  " else code
                      for field, code in zip(IDENTITY, sncl))
         timed_records = []
-        for record_index, record in identity_table.iterrows():
-            time = record["derived_time"]
-            count, source_rate = record["sample_count"], record["sample_rate"]
+        # Scalar access avoids pandas 2.3.3's bulk conversion of zoned timestamps
+        # outside the nanosecond range, which can crash during row iteration.
+        for record_index in identity_table.index:
+            time = identity_table.at[record_index, "derived_time"]
+            count = identity_table.at[record_index, "sample_count"]
+            source_rate = identity_table.at[record_index, "sample_rate"]
             source = _record_context(dataset_index, record_index, metadata)
             invalid = _invalid_timing_fields(time, count, source_rate)
             if invalid:
@@ -420,6 +423,7 @@ def _index_dataset(dataset_index, event_table, metadata, seen_events, traces, to
             time_ns = _timestamp_ns(time)
             key = (sncl, time_ns, int(count), float(source_rate))
             if key in seen_events:
+                record = identity_table.loc[record_index]
                 end_ns = _source_last_sample_ns(time_ns, record)
                 affected = [
                     f"trace {index} {trace.id} at {trace.stats.starttime} "
