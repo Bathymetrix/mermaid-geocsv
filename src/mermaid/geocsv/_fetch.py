@@ -194,6 +194,37 @@ def fetch(
     Storage, provenance, and protocol details are documented in the reference:
     https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/fetch.md
     """
+    base_url, requested = _validate_fetch_arguments(base_url, timeout, instrument_ids)
+    opener = build_opener(_HTTPSRedirectHandler())
+    release, pointer = _resolve_release(opener, base_url, release, timeout)
+    release_component = release.replace(":", "-")
+    manifest_url = urljoin(base_url, f"releases/{release_component}/manifest.json")
+    manifest, manifest_bytes = _get_json(opener, manifest_url, timeout, max_bytes=_MANIFEST_MAX_BYTES)
+    entries = _check_manifest(manifest, release, manifest_url)
+    if pointer is not None:
+        pointer_url = urljoin(base_url, "latest.json")
+        pointer_flag = pointer.get("testing_only")
+        if type(pointer_flag) is not bool or pointer_flag != manifest["testing_only"]:
+            raise GeoCSVFetchError(
+                f"{pointer_url}: latest and manifest testing_only flags must agree as booleans. "
+                f"Latest has {pointer_flag!r}, {manifest_url} has {manifest['testing_only']!r}")
+    entries = _select_instruments(entries, requested, release)
+    directory = _prepare_output_directory(output_dir, release_component, manifest_bytes)
+
+    results = []
+    for entry in entries:
+        url = urljoin(manifest_url, entry["filename"])
+        provenance = GeoCSVDownload(
+            instrument_id=entry["instrument_id"], release_id=release,
+            url=url, manifest_url=manifest_url,
+            size_bytes=entry["size_bytes"], sha256=entry["sha256"],
+            testing_only=manifest["testing_only"], manifest=manifest_bytes,
+        )
+        results.append(_fetch_file(opener, entry["filename"], provenance, directory, timeout))
+    return results
+
+
+def _validate_fetch_arguments(base_url, timeout, instrument_ids):
     base = urlsplit(base_url)
     if base.scheme not in {"http", "https"} or not base.netloc or base.query or base.fragment:
         raise ValueError("base_url must be an HTTP(S) collection URL without query or fragment")
@@ -213,8 +244,11 @@ def fetch(
             raise ValueError("instrument_ids must contain nonempty strings")
         if len(set(requested)) != len(requested):
             raise ValueError("instrument_ids must not contain duplicates")
+    return base_url, requested
 
-    opener = build_opener(_HTTPSRedirectHandler())
+
+def _resolve_release(opener, base_url, release, timeout):
+    """Select one release and retain its latest pointer when applicable."""
     pointer = None
     if release is None:
         pointer_url = urljoin(base_url, "latest.json")
@@ -231,24 +265,21 @@ def fetch(
     else:
         if not _is_release_id(release):
             raise ValueError("release must be a plain token or UTC timestamp")
+    return release, pointer
 
-    release_component = release.replace(":", "-")
-    manifest_url = urljoin(base_url, f"releases/{release_component}/manifest.json")
-    manifest, manifest_bytes = _get_json(opener, manifest_url, timeout, max_bytes=_MANIFEST_MAX_BYTES)
-    entries = _check_manifest(manifest, release, manifest_url)
-    if pointer is not None:
-        pointer_flag = pointer.get("testing_only")
-        if type(pointer_flag) is not bool or pointer_flag != manifest["testing_only"]:
-            raise GeoCSVFetchError(
-                f"{pointer_url}: latest and manifest testing_only flags must agree as booleans. "
-                f"Latest has {pointer_flag!r}, {manifest_url} has {manifest['testing_only']!r}")
+
+def _select_instruments(entries, requested, release):
+    if requested is None:
+        return entries
     by_instrument = {entry["instrument_id"]: entry for entry in entries}
-    if requested is not None:
-        missing = [item for item in requested if item not in by_instrument]
-        if missing:
-            raise GeoCSVFetchError(f"release {release}: instruments not found: {missing}")
-        entries = [by_instrument[item] for item in requested]
+    missing = [item for item in requested if item not in by_instrument]
+    if missing:
+        raise GeoCSVFetchError(f"release {release}: instruments not found: {missing}")
+    return [by_instrument[item] for item in requested]
 
+
+def _prepare_output_directory(output_dir, release_component, manifest_bytes):
+    """Publish the exact manifest before storing any payloads."""
     directory = None
     if output_dir is not None:
         directory = Path(output_dir).resolve() / release_component
@@ -257,35 +288,28 @@ def fetch(
         created = _write_new_file(manifest_path, lambda stream: stream.write(manifest_bytes))
         if not created and manifest_path.read_bytes() != manifest_bytes:
             raise FileExistsError(f"different manifest already exists: {manifest_path}")
+    return directory
 
-    results = []
-    for entry in entries:
-        url = urljoin(manifest_url, entry["filename"])
-        provenance = GeoCSVDownload(
-            instrument_id=entry["instrument_id"], release_id=release,
-            url=url, manifest_url=manifest_url,
-            size_bytes=entry["size_bytes"], sha256=entry["sha256"],
-            testing_only=manifest["testing_only"], manifest=manifest_bytes,
-        )
-        try:
-            if directory is None:
-                with io.BytesIO() as stream:
-                    _download(opener, url, stream, provenance, timeout)
-                    content = stream.getvalue()
-                results.append(GeoCSVFetchResult(provenance, content=content))
-            else:
-                path = directory / entry["filename"]
-                created = _write_new_file(
-                    path, lambda stream: _download(opener, url, stream, provenance, timeout))
-                if not created:
-                    try:
-                        _verify_file(path, provenance)
-                    except GeoCSVFetchError as exc:
-                        raise FileExistsError(f"different file already exists: {path}") from exc
-                results.append(GeoCSVFetchResult(provenance, path=path))
-        except GeoCSVFetchError as exc:
-            raise GeoCSVFetchError(f"{entry['instrument_id']}: {exc}") from exc
-    return results
+
+def _fetch_file(opener, filename, provenance, directory, timeout):
+    """Verify one payload and return its saved path or in-memory bytes."""
+    try:
+        if directory is None:
+            with io.BytesIO() as stream:
+                _download(opener, provenance.url, stream, provenance, timeout)
+                content = stream.getvalue()
+            return GeoCSVFetchResult(provenance, content=content)
+        path = directory / filename
+        created = _write_new_file(
+            path, lambda stream: _download(opener, provenance.url, stream, provenance, timeout))
+        if not created:
+            try:
+                _verify_file(path, provenance)
+            except GeoCSVFetchError as exc:
+                raise FileExistsError(f"different file already exists: {path}") from exc
+        return GeoCSVFetchResult(provenance, path=path)
+    except GeoCSVFetchError as exc:
+        raise GeoCSVFetchError(f"{provenance.instrument_id}: {exc}") from exc
 
 
 def _write_new_file(path: Path, write) -> bool:

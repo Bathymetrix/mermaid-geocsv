@@ -105,11 +105,11 @@ No Critical finding was established in the audited scope.
 
 #### PR-06 — Source indexing and matching policy are crowded into one function
 
-**Status — Deferred.** Revisit during future association work if separating source preflight makes the change easier to review.
-
 **Low · Code clarity and structure.** The private `associate` implementation spans lines 246–492 in a 492-line module. It owns argument checks, source preflight, index construction, strict matching, fallback selection, diagnostics, projection planning and final mutation. The inclusive rate test is expressed independently in strict candidate matching and coverage validation. The small public facade and named coverage/projection helpers already provide a sound structure. The remaining density increases the cost of reviewing changes that cross the validation and mutation boundary. [Entry point](../src/mermaid/geocsv/_associate.py#L246) · [Index construction](../src/mermaid/geocsv/_associate.py#L280) · [Strict candidate loop](../src/mermaid/geocsv/_associate.py#L393) · [Coverage rate check](../src/mermaid/geocsv/_associate.py#L195)
 
 **Fix and verification.** When editing association next, consider a focused private helper for source preflight and index construction, and share the inclusive rate predicate. Preserve exact endpoints, diagnostic text where covered, and the two-phase validation/attachment behavior. Verify with the existing strict-rate boundary, window coverage and batch atomicity tests. [Rate boundary tests](../tests/test_associate.py#L373) · [Mixed-batch test](../tests/test_associate_windows.py#L253)
+
+**Closed.** The association entry point now calls separate private phases for input checks, source indexing, matching, and projection planning before attaching metadata. Strict matching and coverage share the inclusive sample-rate check. The same approach separates source preparation, header and record parsing, and table construction in `read`, and argument validation, release selection, and payload storage in `fetch`. The full suite passed **393 tests**, with six existing noninteractive plotting warnings. [Association phases](../src/mermaid/geocsv/_associate.py#L275) · [Rate comparison](../src/mermaid/geocsv/_associate.py#L215) · [Reader phases](../src/mermaid/geocsv/_read.py#L408) · [Fetch phases](../src/mermaid/geocsv/_fetch.py#L197)
 
 #### PR-07 — Distribution metadata and contributor entry points are unfinished
 
@@ -129,7 +129,7 @@ No Critical finding was established in the audited scope.
 
 ## 5. Craftsmanship and release scorecard
 
-The scorecard describes the audited revision. PR-01, PR-05 and PR-08 record subsequent fixes.
+The scorecard describes the audited revision. PR-01, PR-05, PR-06 and PR-08 record subsequent fixes.
 
 | Pillar | Status | Assessment |
 | --- | --- | --- |
@@ -144,5 +144,5 @@ The scorecard describes the audited revision. PR-01, PR-05 and PR-08 record subs
 
 1. **Completed in 0.31.8.** Bind the requested instrument, manifest filename and parsed Station. PR-01 records the disk and memory regressions and the positive end-to-end case.
 2. **Set the public artifact scope.** PR-03, PR-04 and PR-07 are deferred. Before public distribution, resolve fixture and reference redistribution and citation and choose the sdist test policy. Finish package links and release notes, verify the resulting wheel and source archive, and run the supported CI matrix against the clean release revision.
-3. **Completed.** PR-05 was closed in 0.31.9, and PR-08 was closed by documenting the disk storage requirement and in-memory alternative. The PR-06 association cleanup is deferred.
+3. **Completed.** PR-05 improved API errors, PR-06 separated the API implementation phases, and PR-08 documented the disk storage requirement and in-memory alternative.
 4. **Deferred until there is a production release candidate.** Record production acceptance against the final wheel, including artifact hashes, dependency versions and run outputs. Complete corpus and publisher gate verification and the paper’s timing and coverage checks. Obtain release and production-data authorization before activation.

@@ -224,8 +224,12 @@ def read(
             if not isinstance(item, GeoCSVFetchResult):
                 raise TypeError(f"source[{index}] must be a GeoCSVFetchResult, got "
                                 f"{type(item).__name__}. Pass local paths or bytes individually.")
-        return [table for item in source
-                for table in read(item, datetime_timezone=datetime_timezone)]
+        return [_read_source(item, datetime_timezone) for item in source]
+    return [_read_source(source, datetime_timezone)]
+
+
+def _open_source(source):
+    """Open a local text stream or verify and open the exact fetched bytes."""
     download = None
     source_path = None
     if isinstance(source, GeoCSVFetchResult):
@@ -244,10 +248,15 @@ def read(
     else:
         source_path = Path(source).resolve()
         stream = source_path.open(encoding="utf-8", newline="")
+    return stream, source_path, download
+
+
+def _read_source(source, datetime_timezone):
+    stream, source_path, download = _open_source(source)
     label = source_path or (download.url if download is not None else "<memory>")
     with stream:
         try:
-            return _read_datasets(_source_lines(stream), source_path, datetime_timezone, download)
+            return _read_dataset(_source_lines(stream), source_path, datetime_timezone, download)
         except GeoCSVError as exc:
             raise GeoCSVError(f"{label}: {exc}") from exc
         except UnicodeDecodeError as exc:
@@ -396,7 +405,21 @@ def _validate_record(record, line_number):
                 raise GeoCSVError(f"line {line_number}: {name} outside [{-limit}, {limit}]")
 
 
-def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list[pd.DataFrame]:
+def _read_dataset(lines, source_path, datetime_timezone, download):
+    comments, declarations = _read_header(lines)
+    columns, data_lines = _read_records(lines)
+    if download is not None and data_lines:
+        station = columns["station"][0]
+        if station != download.instrument_id:
+            raise GeoCSVFetchError(
+                f"{download.url}: line {data_lines[0]}: station {station!r} "
+                f"does not match manifest instrument_id {download.instrument_id!r}")
+    return _build_table(columns, data_lines, comments, declarations,
+                        source_path, datetime_timezone, download)
+
+
+def _read_header(lines):
+    """Collect and validate declarations and consume the column header."""
     first = next(lines, None)
     if first is None or not first[1].startswith("#"):
         raise GeoCSVError("schema requires dataset: GeoCSV 2.0 on the first physical line")
@@ -405,13 +428,8 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
         raise GeoCSVError("schema requires dataset: GeoCSV 2.0 on the first physical line")
     comments = [dataset]
     declarations = {"dataset": dataset}
-    data_lines = []
-    header_seen = False
-    identities = {}
     for line_number, line in lines:
         if line.startswith("#"):
-            if header_seen:
-                raise GeoCSVError(f"line {line_number}: comments after the column header are invalid")
             comment = _comment(line, line_number)
             key = comment.key
             if key and key.startswith("field_") and key not in _FIELD_HEADERS:
@@ -422,39 +440,47 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
                 declarations[key] = comment
             comments.append(comment)
             continue
-        if not header_seen:
-            missing = _REQUIRED_HEADERS - declarations.keys()
-            if missing:
-                raise GeoCSVError(f"line {line_number}: missing required declarations {sorted(missing)}")
-            for key, expected in (("dataset", "GeoCSV 2.0"), ("delimiter", ","),
-                                  ("lineterminator", r"\n")):
-                if declarations[key].value != expected:
-                    raise GeoCSVError(f"line {declarations[key].line_number}: #{key} must be {expected!r}")
-            schema = declarations["schema"]
-            if schema.value != f"MERMAID GeoCSV v{_SCHEMA_VERSION}":
-                raise GeoCSVError(f"line {schema.line_number}: unsupported schema {schema.value!r}. "
-                                  f"Expected MERMAID GeoCSV v{_SCHEMA_VERSION}.")
-            columns = {name: [] for name in _COLUMNS}
-            created = declarations["created"]
-            try:
-                _timestamp(created.value)
-            except (ValueError, OverflowError) as exc:
-                raise GeoCSVError(f"line {created.line_number}: invalid #created "
-                                  f"timestamp {created.value!r}: {exc}") from exc
-            for key in _FIELD_HEADERS & declarations.keys():
-                declaration = declarations[key]
-                values = [value.strip() for value in _csv_record(
-                    declaration.value + "\n", iter(()), ",", declaration.line_number)]
-                if len(values) != len(_COLUMNS):
-                    raise GeoCSVError(f"line {declaration.line_number}: #{key} requires {len(_COLUMNS)} entries")
-                expected = {"field_type": _TYPES, "field_unit": _UNITS}.get(key)
-                if expected is not None and tuple(values) != expected:
-                    raise GeoCSVError(f"line {declaration.line_number}: #{key} differs from MERMAID schema")
-                declarations[key] = values
-            if tuple(_csv_record(line, lines, ",", line_number)) != _COLUMNS:
-                raise GeoCSVError(f"line {line_number}: column header differs from MERMAID schema")
-            header_seen = True
-            continue
+        missing = _REQUIRED_HEADERS - declarations.keys()
+        if missing:
+            raise GeoCSVError(f"line {line_number}: missing required declarations {sorted(missing)}")
+        for key, expected in (("dataset", "GeoCSV 2.0"), ("delimiter", ","),
+                              ("lineterminator", r"\n")):
+            if declarations[key].value != expected:
+                raise GeoCSVError(f"line {declarations[key].line_number}: #{key} must be {expected!r}")
+        schema = declarations["schema"]
+        if schema.value != f"MERMAID GeoCSV v{_SCHEMA_VERSION}":
+            raise GeoCSVError(f"line {schema.line_number}: unsupported schema {schema.value!r}. "
+                              f"Expected MERMAID GeoCSV v{_SCHEMA_VERSION}.")
+        created = declarations["created"]
+        try:
+            _timestamp(created.value)
+        except (ValueError, OverflowError) as exc:
+            raise GeoCSVError(f"line {created.line_number}: invalid #created "
+                              f"timestamp {created.value!r}: {exc}") from exc
+        for key in _FIELD_HEADERS & declarations.keys():
+            declaration = declarations[key]
+            values = [value.strip() for value in _csv_record(
+                declaration.value + "\n", iter(()), ",", declaration.line_number)]
+            if len(values) != len(_COLUMNS):
+                raise GeoCSVError(f"line {declaration.line_number}: #{key} requires {len(_COLUMNS)} entries")
+            expected = {"field_type": _TYPES, "field_unit": _UNITS}.get(key)
+            if expected is not None and tuple(values) != expected:
+                raise GeoCSVError(f"line {declaration.line_number}: #{key} differs from MERMAID schema")
+            declarations[key] = values
+        if tuple(_csv_record(line, lines, ",", line_number)) != _COLUMNS:
+            raise GeoCSVError(f"line {line_number}: column header differs from MERMAID schema")
+        return comments, declarations
+    raise GeoCSVError("no column header found")
+
+
+def _read_records(lines):
+    """Decode and validate data records in physical source order."""
+    columns = {name: [] for name in _COLUMNS}
+    data_lines = []
+    identities = {}
+    for line_number, line in lines:
+        if line.startswith("#"):
+            raise GeoCSVError(f"line {line_number}: comments after the column header are invalid")
         cells = _csv_record(line, lines, ",", line_number)
         if len(cells) != len(_COLUMNS):
             raise GeoCSVError(f"line {line_number}: data row has {len(cells)} fields; expected {len(_COLUMNS)}")
@@ -472,14 +498,11 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
         for name in _COLUMNS:
             columns[name].append(record[name])
         data_lines.append(line_number)
-    if not header_seen:
-        raise GeoCSVError("no column header found")
-    if download is not None and data_lines:
-        station = identities["station"]
-        if station != download.instrument_id:
-            raise GeoCSVFetchError(
-                f"{download.url}: line {data_lines[0]}: station {station!r} "
-                f"does not match manifest instrument_id {download.instrument_id!r}")
+    return columns, data_lines
+
+
+def _build_table(columns, data_lines, comments, declarations, source_path, datetime_timezone, download):
+    """Build typed pandas columns and attach immutable dataset provenance."""
     typed = {}
     for name, kind in zip(_COLUMNS, _TYPES):
         if kind == "datetime":
@@ -506,4 +529,4 @@ def _read_datasets(lines, source_path, datetime_timezone, download=None) -> list
             for name, kind in zip(_COLUMNS, _TYPES) if kind == "datetime"},
         download=download, line_numbers=dict(enumerate(data_lines)),
     )
-    return [table]
+    return table
