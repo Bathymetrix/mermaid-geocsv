@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.31.10"
+__version__ = "0.32.0"
 
 __all__ = [
     "__version__",
@@ -79,8 +79,6 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
 
     Raises
     ------
-    ImportError
-        ObsPy is unavailable; install ``mermaid-geocsv[obspy]``.
     TypeError
         Unsupported waveform type, ``tables`` argument or table element,
         or non-boolean option.
@@ -100,15 +98,8 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     Matching rules, report fields, and projection conventions are documented at:
     https://github.com/Bathymetrix/mermaid-geocsv/blob/main/docs/associate.md
     """
-    try:
-        from ._associate import associate as _associate
-    except ModuleNotFoundError as exc:
-        if exc.name != "obspy":
-            raise
-        raise ImportError(
-            "GeoCSV association requires ObsPy; install it with "
-            "pip install 'mermaid-geocsv[obspy]'"
-        ) from exc
+    from ._associate import associate as _associate
+
     return _associate(waveforms, tables, time_tolerance=time_tolerance,
                       allow_first_segment=allow_first_segment,
                       create_sac_header=create_sac_header)

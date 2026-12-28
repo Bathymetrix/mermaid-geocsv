@@ -2,11 +2,12 @@
 
 `geocsv.associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False, create_sac_header=False)`
 attaches MERMAID receiver metadata in place to a MiniSEED-derived ObsPy
-`Trace` or `Stream` and returns `None`. Install the
-[ObsPy extra](installation.md#optional-obspy-support). Supply the list of tables
-returned by [read](read.md), with source indices and metadata intact. Filtering
-and sorting are supported when they preserve the original `source_index`
-labels and name. Resetting the index with `reset_index(drop=True)` raises
+`Trace` or `Stream` and returns `None`. The
+[standard installation](installation.md#package-installation) includes ObsPy.
+Supply the list of tables returned by [read](read.md), with source indices and
+metadata intact. Filtering and sorting are supported when they preserve the
+original `source_index` labels and name. Resetting the index with
+`reset_index(drop=True)` raises
 `ValueError` for a table with waveform rows. If you unpacked the list as
 `table, = geocsv.read(...)`, pass `[table]` to `associate`.
 

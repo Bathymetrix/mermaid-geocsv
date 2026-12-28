@@ -12,9 +12,8 @@ source .venv/bin/activate
 ```
 
 If `.venv` already exists, just activate it. Choose the installation command
-below that fits your workflow. Each installs the core package; running the
-minimal command first is unnecessary. In these commands, `python` uses the
-activated environment, and `-m` runs the named module using that interpreter.
+below that fits your workflow. In these commands, `python` uses the activated
+environment, and `-m` runs the named module using that interpreter.
 
 On macOS, python.org installers for Python 3.11–3.14 include
 `Install Certificates.command` in `/Applications/Python 3.x/` (use the
@@ -27,9 +26,9 @@ Ensure the distribution's `ca-certificates` package is installed and current.
 
 ## Supported Python versions
 
-The supported Python range is 3.11–3.14. CI checks a fresh full installation
-and runs the full suite, including association, SAC export, and tutorial
-examples, on every supported minor version:
+The supported Python range is 3.11–3.14. On each supported minor version, CI
+installs the built wheel in a fresh environment and runs the full suite,
+including association, SAC export, and tutorial examples.
 
 | Python | pandas | ObsPy | NumPy |
 | --- | --- | --- | --- |
@@ -50,12 +49,10 @@ Pandas 2.2 does not support Python 3.14. The package requires `pandas>=2.3.3`
 so fresh installs and existing environments use the same supported minimum.
 
 [`scripts/check_installation.py`](../scripts/check_installation.py) creates a
-temporary virtual environment for each interpreter and runs the documented
-full install (`python -m pip install '.[obspy]'`) without installing dependencies
-in advance. Packaging inputs are copied to a temporary source directory,
-excluding existing build output, to reproduce installation from a fresh
-download. Pip builds and installs the package wheel. The check records the
-resolved versions, runs `pip check`, and runs
+temporary virtual environment for each case, builds the wheel from a clean
+copy of the packaging inputs, and installs the wheel with pip. Pip gets pandas,
+ObsPy, and their dependencies from the wheel's requirements. The check records
+the resolved versions, runs `pip check`, and runs
 [`scripts/check_wheel.py`](../scripts/check_wheel.py) outside the checkout in
 Python's isolated mode. The smoke check verifies the installed import location and
 version, lazy ObsPy loading, and a real-data `read → associate(create_sac_header=True) → Trace.write`
@@ -65,9 +62,10 @@ does not contact EarthScope or require production GeoCSV hosting.
 
 After the smoke check, the runner installs pytest and runs the full suite
 against the installed distribution, with the checkout's `src` path disabled.
-Each interpreter also runs a separate fresh installation with minimum pandas
-and ObsPy versions. Environments are removed after each case. Existing project
-environments are unchanged. Reproduce the matrix locally with:
+Each interpreter also runs a separate fresh installation with pandas
+and ObsPy constrained to their declared minimum versions. Environments are
+removed after each case. Existing project environments are unchanged.
+Reproduce the matrix locally with the following command.
 
 ```bash
 .venv/bin/python scripts/check_installation.py python3.11 python3.12 python3.13 python3.14
@@ -77,19 +75,20 @@ Pass absolute interpreter paths if the executables are not on `PATH`. The
 runner needs network access to download dependencies. It tests each listed
 dependency combination, rather than every historical dependency release.
 
-## Minimal parser installation
+## Package installation
 
-Install the parser and its required dependency, pandas 2.3.3 or newer:
+From the cloned repository, install the package.
 
 ```bash
 python -m pip install .
 ```
 
-Use it from Python with `from mermaid import geocsv`.
+This installs pandas 2.3.3 or newer and ObsPy 1.5.1 or newer. Use the
+package from Python with `from mermaid import geocsv`.
 
 ## Notebook installation and demos
 
-Install the parser together with JupyterLab, a Python notebook kernel, and the
+Install the package together with JupyterLab, a Python notebook kernel, and the
 NumPy and Matplotlib packages used by the plotting tutorial:
 
 ```bash
@@ -114,18 +113,12 @@ source .venv/bin/activate
 python -m jupyterlab tutorials/02_read.ipynb
 ```
 
-## Optional ObsPy support
+## Waveform association and SAC export
 
-The optional ObsPy dependency enables `geocsv.associate` for MiniSEED-derived
-traces and streams, including optional `create_sac_header=True`. Use ObsPy's
-`Trace.write` or `Stream.write` to serialize the located waveform:
-
-```bash
-python -m pip install '.[obspy]'
-```
-
-This adds ObsPy 1.5.1 or newer. Reader import and use remain independent of
-ObsPy. To run the association notebook, also install the notebook tools above:
+`geocsv.associate` supports MiniSEED-derived traces and streams, including
+optional `create_sac_header=True`. Use ObsPy's `Trace.write` or `Stream.write`
+to serialize the located waveform. With the notebook tools installed, launch
+the association notebook from the repository root.
 
 ```bash
 python -m jupyterlab tutorials/03_associate.ipynb
@@ -144,14 +137,10 @@ starting with [fetching](../tutorials/01_fetch.md) and
 
 ## Development tests
 
-The `dev` extra installs pytest. Combine it with `obspy` to run the full test
-suite, including waveform association, SAC export, and tutorial examples:
+The `dev` extra adds pytest for running the full suite, including waveform
+association, SAC export, and tutorial examples.
 
 ```bash
-python -m pip install '.[dev,obspy]'
+python -m pip install '.[dev]'
 python -B -m pytest -q -p no:cacheprovider
 ```
-
-The minimal and `obspy` installations do not include pytest. Building or
-reinstalling the package includes development dependencies only when the
-`dev` extra is explicitly selected.

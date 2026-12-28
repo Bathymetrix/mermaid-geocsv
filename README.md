@@ -36,11 +36,9 @@ source .venv/bin/activate
 python -m pip install .
 ```
 
-If `.venv` already exists, activate it and skip the creation step. The minimal
-installation above includes pandas 2.3.3 or newer and supports `fetch` and
-`read`. For `associate` and optional SAC header creation, use `python -m pip
-install '.[obspy]'` instead of the minimal install command; the `obspy` extra
-includes the core dependencies and adds ObsPy 1.5.1 or newer.
+If `.venv` already exists, activate it and skip the creation step. The standard
+installation includes pandas 2.3.3 or newer and ObsPy 1.5.1 or newer. It supports
+`fetch`, `read`, `associate`, and optional SAC header creation.
 
 See the [installation guide](docs/installation.md) for dependency support,
 CI coverage, and notebook setup.
@@ -59,7 +57,7 @@ tables = geocsv.read(path)
 print(tables[0].head())
 ```
 
-For waveform association, install the ObsPy extra and use the included
+For waveform association, use the included
 original MiniSEED example with the P0006 table:
 
 ```python

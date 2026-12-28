@@ -7,11 +7,11 @@ Companions: [Markdown](04_write-sac.md) · [Notebook](04_write-sac.ipynb).
 
 ## Setup
 
-From the cloned repository, activate your environment and install ObsPy support:
+From the cloned repository, activate your environment and install the package:
 
 ```bash
 source .venv/bin/activate
-python -m pip install '.[obspy]'
+python -m pip install .
 ```
 
 See [installation and notebook setup](../docs/installation.md) if needed. Run the

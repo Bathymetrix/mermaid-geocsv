@@ -8,11 +8,11 @@ Companions: [Markdown](05_earthscope.md) · [Notebook](05_earthscope.ipynb).
 
 ## Setup
 
-From the cloned repository, activate your environment and install ObsPy support:
+From the cloned repository, activate your environment and install the package:
 
 ```bash
 source .venv/bin/activate
-python -m pip install '.[obspy]'
+python -m pip install .
 ```
 
 See [installation and notebook setup](../docs/installation.md). Run the Python

@@ -5,10 +5,9 @@ import json
 from pathlib import Path
 
 import numpy as np
+import obspy
 import pandas as pd
 import pytest
-
-obspy = pytest.importorskip("obspy")
 from obspy.io.sac import SACTrace
 
 from mermaid import geocsv

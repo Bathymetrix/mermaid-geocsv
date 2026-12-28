@@ -4,14 +4,13 @@ from copy import deepcopy
 from decimal import Decimal
 
 import numpy as np
+import obspy
 import pandas as pd
 import pytest
 
 from associate_examples import SYNTHETIC_SOURCE, TIMES, tables, trace
 from mermaid import geocsv
 from mermaid.geocsv import associate
-
-obspy = pytest.importorskip("obspy")
 
 
 def test_complete_projection_and_source_snapshot(tables):

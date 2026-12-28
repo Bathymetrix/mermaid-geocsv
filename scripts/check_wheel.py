@@ -29,7 +29,7 @@ def main():
     assert geocsv.__version__ == package.version
     assert not hasattr(geocsv, "write_sac")
     assert not (installed_directory / "_write_sac.py").exists()
-    assert "obspy" not in sys.modules, "ObsPy must remain a lazy dependency"
+    assert "obspy" not in sys.modules, "importing geocsv must not load ObsPy"
 
     import numpy as np
     from obspy import read

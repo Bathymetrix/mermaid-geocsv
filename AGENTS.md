@@ -314,9 +314,9 @@ authorization to add sibling packages, shared infrastructure or a metapackage.
 The intended public Python API is deliberately small and must be documented.
 `geocsv.associate(waveforms, tables, *, time_tolerance=0.001,
 allow_first_segment=False, create_sac_header=False)` attaches uniquely matched station metadata to an ObsPy Trace
-or Stream in place and returns `None`. ObsPy remains an optional dependency,
-loaded only when association is called. Keep the matching implementation
-private and preserve the scientific contract above.
+or Stream in place and returns `None`. ObsPy 1.5.1 or newer is a required
+dependency, imported by the package only when association is called. Keep the
+matching implementation private and preserve the scientific contract above.
 
 Use **table** for a pandas `DataFrame`. In reader-facing prose, use **GeoCSV
 row** where a paragraph needs to establish that it refers to the metadata

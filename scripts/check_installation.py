@@ -1,4 +1,4 @@
-"""Check fresh full installations with the supplied Python interpreters.
+"""Check fresh wheel installations with the supplied Python interpreters.
 
 Run from the repository's .venv, passing Python 3.11–3.14 executable names or
 paths. Each interpreter checks both resolved dependencies and the declared
@@ -20,7 +20,7 @@ def run(command, directory):
     subprocess.run(command, cwd=directory, check=True)
 
 
-def check_installation(interpreter, requirements):
+def check_installation(interpreter, constraints):
     with TemporaryDirectory(prefix="geocsv-install-") as temporary:
         directory = Path(temporary)
         run([interpreter, "-m", "venv", str(directory / "env")], directory)
@@ -33,8 +33,15 @@ def check_installation(interpreter, requirements):
             shutil.copy2(ROOT / name, source / name)
         shutil.copytree(ROOT / "src", source / "src",
                         ignore=shutil.ignore_patterns("__pycache__", "*.egg-info"))
-        # Exercise the documented full install before adding test dependencies.
-        run([python, "-m", "pip", "install", f"{source}[obspy]", *requirements], directory)
+        run([python, "-m", "pip", "wheel", "--no-deps", "--wheel-dir", str(directory),
+             str(source)], directory)
+        wheel, = directory.glob("mermaid_geocsv-*.whl")
+        install = [python, "-m", "pip", "install", str(wheel)]
+        if constraints:
+            constraint_file = directory / "constraints.txt"
+            constraint_file.write_text("\n".join(constraints) + "\n", encoding="utf-8")
+            install.extend(["--constraint", str(constraint_file)])
+        run(install, directory)
         run([python, "-m", "pip", "check"], directory)
         run([python, "--version"], directory)
         run([python, "-m", "pip", "list", "--format=freeze"], directory)
@@ -58,11 +65,11 @@ def main():
             ("resolved dependencies", []),
             ("minimum pandas and ObsPy", ["pandas==2.3.3", "obspy==1.5.1"]),
         ]
-        for label, requirements in cases:
+        for label, constraints in cases:
             name = f"Python {version} / {label}"
             print(f"\nChecking {name} ({interpreter})", flush=True)
             try:
-                check_installation(interpreter, requirements)
+                check_installation(interpreter, constraints)
             except subprocess.CalledProcessError as error:
                 print(f"FAIL: {name}: {error}", flush=True)
                 results.append((name, False))

@@ -3,14 +3,13 @@
 from copy import deepcopy
 
 import numpy as np
+import obspy
 import pandas as pd
 import pytest
 
 from associate_examples import SYNTHETIC_SOURCE, TIMES, tables, trace
 from mermaid import geocsv
 from mermaid.geocsv import associate
-
-obspy = pytest.importorskip("obspy")
 
 
 @pytest.mark.parametrize('value', ['False', 'True', 0, 1, None])

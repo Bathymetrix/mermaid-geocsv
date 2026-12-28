@@ -3,8 +3,11 @@
 import json
 from pathlib import Path
 
+import numpy as np
+import obspy
 import pandas as pd
 import pytest
+from obspy.io.sac import SACTrace
 
 from mermaid import geocsv
 
@@ -13,9 +16,6 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def test_memory_result_associates_without_losing_download_provenance(collection):
-    obspy = pytest.importorskip("obspy")
-    import numpy as np
-
     results = geocsv.fetch("SYN01", base_url=collection.url, output_dir=None)
     trace = obspy.Trace(np.arange(4, dtype=np.float32), header={
         "network": "MH", "station": "SYN01", "location": "00", "channel": "BDH",
@@ -33,10 +33,6 @@ def test_memory_result_associates_without_losing_download_provenance(collection)
 @pytest.mark.parametrize('memory', [False, True])
 @pytest.mark.parametrize('clipped', [False, True])
 def test_real_download_read_associate_write_sac_pipeline(collection, memory, clipped):
-    obspy = pytest.importorskip('obspy')
-    import numpy as np
-    from obspy.io.sac import SACTrace
-
     downloads = geocsv.fetch('P0045', base_url=collection.url,
                              output_dir=None if memory else collection.client)
     tables = geocsv.read(downloads)

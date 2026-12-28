@@ -95,8 +95,6 @@ def test_markdown_notebook_parity(name):
 @pytest.mark.parametrize("working_directory", [ROOT, ROOT / "docs", TUTORIALS])
 def test_tutorial_examples(name, working_directory, monkeypatch, tmp_path, request):
     operation = name.split("_", 1)[1]
-    if operation in {"associate", "write-sac", "earthscope"}:
-        pytest.importorskip("obspy")
     if operation == "plotting":
         matplotlib = pytest.importorskip("matplotlib")
         matplotlib.use("Agg")
