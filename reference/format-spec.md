@@ -61,8 +61,9 @@ The reader keeps both time columns, including their missing values and
 source-index provenance. Association matches only `waveform` rows using their
 derived time, SNCL, rate and count. The raw attachment retains all rc3 fields,
 including `source_filename` and missing GPS-only fields. Association uses
-estimated coordinates and projects approximate depth from measured waveform
-pressure when supplied. SAC elevation is undefined.
+estimated coordinates. Optional SAC depth is derived from measured waveform
+pressure and averaged across the available coverage rows for a combined window.
+SAC elevation is undefined.
 
 See the [producer rc3 fixtures](../data/fixtures/schema-1.0.0-rc3/README.md)
 for examples and CSV data record mappings.

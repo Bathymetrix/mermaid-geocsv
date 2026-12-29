@@ -1,6 +1,6 @@
 # read
 
-`geocsv.read(source, *, datetime_timezone=None)` parses
+`geocsv.read(source, *, output_timezone=None)` parses
 [MERMAID GeoCSV 1.0.0-rc3](../reference/format-spec.md) and returns a list of
 pandas DataFrames, one table per file in input order. A single file still
 returns a list.
@@ -27,7 +27,7 @@ Column labels and row order follow the source. The zero-based
 `RangeIndex` is named `source_index` and indexes CSV data records. A quoted
 field can span multiple physical lines. The `measured_time` and
 `derived_time` columns retain repeated timestamps. Input timestamps require
-six fractional digits and a UTC `Z` suffix. `datetime_timezone` converts the
+six fractional digits and a UTC `Z` suffix. `output_timezone` converts the
 returned time columns to the requested timezone while preserving instants.
 The default is UTC. Storage is nanosecond where representable and microsecond
 when needed to preserve the source digits.

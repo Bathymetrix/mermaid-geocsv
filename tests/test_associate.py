@@ -106,8 +106,8 @@ def test_sncl_mismatch_is_not_repaired_from_geocsv(tables):
 
 
 @pytest.mark.parametrize('location', ['  ', '"  "'])
-@pytest.mark.parametrize('allow_first_segment', [False, True])
-def test_known_empty_location_associates_exactly(tmp_path, location, allow_first_segment):
+@pytest.mark.parametrize('allow_clipped_or_combined', [False, True])
+def test_known_empty_location_associates_exactly(tmp_path, location, allow_clipped_or_combined):
     source = tmp_path / 'empty_location.csv'
     source.write_text(SYNTHETIC_SOURCE.read_text().replace(',00,BDH,', f',{location},BDH,'))
     tables = geocsv.read(source)
@@ -115,13 +115,13 @@ def test_known_empty_location_associates_exactly(tmp_path, location, allow_first
     assert tables[0].loc[1, 'location'] == '  '
     tr = trace()
     tr.stats.location = ''
-    if allow_first_segment:
+    if allow_clipped_or_combined:
         tr.data = np.arange(10, dtype=np.float32)
     before = tr.copy()
-    associate(tr, tables, allow_first_segment=allow_first_segment)
+    associate(tr, tables, allow_clipped_or_combined=allow_clipped_or_combined)
     assert tr.stats.geocsv.location == '  '
     assert tr.stats.geocsv.source_index == 1
-    assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_first_segment else 'single_segment')
+    assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_clipped_or_combined else 'single_segment')
     assert all(tr.stats[key] == value for key, value in before.stats.items())
     np.testing.assert_array_equal(tr.data, before.data)
 
@@ -325,11 +325,11 @@ def test_default_time_tolerance_is_fixed_and_inclusive(tables, station, offset_n
 def test_explicit_time_tolerance_overrides_default(tables):
     tr = trace()
     tr.stats.starttime = obspy.UTCDateTime(ns=tr.stats.starttime.ns + 800)
-    associate(tr, tables, time_tolerance=0.000001)
+    associate(tr, tables, time_tolerance_seconds=0.000001)
     tr = trace()
     tr.stats.starttime = obspy.UTCDateTime(ns=tr.stats.starttime.ns + 1)
     with pytest.raises(ValueError, match='no match'):
-        associate(tr, tables, time_tolerance=0)
+        associate(tr, tables, time_tolerance_seconds=0)
 
 
 def test_fractional_nanosecond_tolerance_is_not_rounded_up(tables):
@@ -337,13 +337,13 @@ def test_fractional_nanosecond_tolerance_is_not_rounded_up(tables):
     tr = trace()
     start_ns = tr.stats.starttime.ns
     tr.stats.starttime = obspy.UTCDateTime(ns=start_ns + 1)
-    associate(tr, tables, time_tolerance=tolerance)
+    associate(tr, tables, time_tolerance_seconds=tolerance)
     assert tr.stats.geocsv.association.waveform_start_offset_seconds == 1e-9
 
     tr = trace()
     tr.stats.starttime = obspy.UTCDateTime(ns=start_ns + 2)
     with pytest.raises(ValueError, match='no match'):
-        associate(tr, tables, time_tolerance=tolerance)
+        associate(tr, tables, time_tolerance_seconds=tolerance)
 
 
 @pytest.mark.parametrize('year', ['1600', '2300'])
@@ -351,12 +351,12 @@ def test_associate_matches_epochs_outside_pandas_nanosecond_range(year):
     stamp = f'{year}-01-01T00:00:00.123456Z'
     content = SYNTHETIC_SOURCE.read_bytes().replace(
         b'2025-01-01T00:00:00.123456Z', stamp.encode())
-    tables = geocsv.read(content, datetime_timezone='Pacific/Honolulu')
+    tables = geocsv.read(content, output_timezone='Pacific/Honolulu')
     tr = trace()
     tr.stats.starttime = obspy.UTCDateTime(stamp)
     start_ns = tr.stats.starttime.ns
 
-    associate(tr, tables, time_tolerance=0)
+    associate(tr, tables, time_tolerance_seconds=0)
 
     attached = tr.stats.geocsv
     assert attached.source_index == 1
@@ -379,7 +379,7 @@ def test_writer_rounding_boundary_preserves_both_input_times(tables):
 @pytest.mark.parametrize('tolerance', [None, -1, float('inf'), float('nan'), 'invalid'])
 def test_bad_tolerance_fails(tables, tolerance):
     with pytest.raises(ValueError, match='finite, nonnegative'):
-        associate(trace(), tables, time_tolerance=tolerance)
+        associate(trace(), tables, time_tolerance_seconds=tolerance)
 
 
 @pytest.mark.parametrize('direction', [-1, 1])
@@ -416,7 +416,7 @@ def test_associate_selects_expected_record_from_unsorted_table():
     tr = trace()
     tr.stats.starttime = obspy.UTCDateTime(ns=1735689600000100000)
 
-    associate(tr, tables, time_tolerance=0.0001)
+    associate(tr, tables, time_tolerance_seconds=0.0001)
 
     # The wider default correctly exposes three eligible rows in this toy table.
     trace_with_default = trace()
@@ -439,7 +439,7 @@ def test_associate_reports_ambiguity_even_with_an_exact_time_match():
     before = tr.copy()
 
     with pytest.raises(ValueError, match=r'ambiguous \(2 matches\)'):
-        associate(tr, tables, time_tolerance=0.0001)
+        associate(tr, tables, time_tolerance_seconds=0.0001)
 
     assert tr.stats == before.stats
     np.testing.assert_array_equal(tr.data, before.data)
@@ -454,12 +454,12 @@ def test_time_matching_does_not_require_source_resolution_metadata(tables):
     assert tr.stats.geocsv.source_index == 1
 
 
-@pytest.mark.parametrize('allow_first_segment', [False, True])
-def test_masked_gaps_are_not_contiguous_segments(tables, allow_first_segment):
+@pytest.mark.parametrize('allow_clipped_or_combined', [False, True])
+def test_masked_gaps_are_not_contiguous_segments(tables, allow_clipped_or_combined):
     tr = trace()
     tr.data = np.ma.array(np.arange(10, dtype=np.float32), mask=[False] * 5 + [True] + [False] * 4)
     with pytest.raises(ValueError, match='masked gaps'):
-        associate(tr, tables, allow_first_segment=allow_first_segment)
+        associate(tr, tables, allow_clipped_or_combined=allow_clipped_or_combined)
     assert 'geocsv' not in tr.stats
 
 
@@ -507,26 +507,26 @@ def test_nonreserved_extension_column_is_preserved(tables):
     assert tr.stats.geocsv['ResearchNote'] == 'independent source value'
 
 
-@pytest.mark.parametrize('allow_first_segment', [False, True])
-def test_batch_starttime_differences_are_signed_and_independent(tables, allow_first_segment):
+@pytest.mark.parametrize('allow_clipped_or_combined', [False, True])
+def test_batch_starttime_differences_are_signed_and_independent(tables, allow_clipped_or_combined):
     offsets_ns = [1, -1, 0]  # Deliberately unsorted. All match the same source record.
     st = obspy.Stream()
     source_time = pd.Timestamp(TIMES['SYN01'])
     for offset_ns in offsets_ns:
         tr = trace()
-        if allow_first_segment:
+        if allow_clipped_or_combined:
             tr.data = np.arange(10, dtype=np.float32)
         tr.stats.starttime = obspy.UTCDateTime(ns=source_time.value + offset_ns)
         st.append(tr)
     before = [deepcopy(tr.stats) for tr in st]
 
-    associate(st, tables, allow_first_segment=allow_first_segment)
+    associate(st, tables, allow_clipped_or_combined=allow_clipped_or_combined)
 
     for tr, offset_ns, original in zip(st, offsets_ns, before):
         assert tr.stats.geocsv.association.waveform_start_offset_seconds == offset_ns / 1_000_000_000
         assert tr.stats.geocsv.derived_time == source_time
         assert tr.stats.geocsv.source_index == 1
-        assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_first_segment else 'single_segment')
+        assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_clipped_or_combined else 'single_segment')
         assert all(tr.stats[key] == value for key, value in original.items())
     assert len({id(tr.stats.geocsv) for tr in st}) == len(st)
 

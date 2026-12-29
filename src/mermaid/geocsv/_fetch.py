@@ -128,7 +128,7 @@ def fetch(
     *,
     base_url: str,
     output_dir: str | PathLike[str] | None = ".",
-    release: str | None = None,
+    release_id: str | None = None,
     timeout: float = 30,
 ) -> list[GeoCSVFetchResult]:
     """Fetch one, selected, or all GeoCSV files from a manifest-based release.
@@ -152,7 +152,7 @@ def fetch(
         Saved files and manifests appear at their final paths after writing
         completes. Matching outputs are verified and reused, including those
         saved by a concurrent fetch. Conflicting bytes raise ``FileExistsError``.
-    release : str, optional
+    release_id : str, optional
         Literal release ID: a UTC timestamp or plain ASCII token. Default None
         resolves latest once per call. An explicit ID bypasses latest and never
         falls back to another release. Do not URL-encode the argument.
@@ -196,7 +196,7 @@ def fetch(
     """
     base_url, requested = _validate_fetch_arguments(base_url, timeout, instrument_ids)
     opener = build_opener(_HTTPSRedirectHandler())
-    release, pointer = _resolve_release(opener, base_url, release, timeout)
+    release, pointer = _resolve_release(opener, base_url, release_id, timeout)
     release_component = release.replace(":", "-")
     manifest_url = urljoin(base_url, f"releases/{release_component}/manifest.json")
     manifest, manifest_bytes = _get_json(opener, manifest_url, timeout, max_bytes=_MANIFEST_MAX_BYTES)
@@ -264,7 +264,7 @@ def _resolve_release(opener, base_url, release, timeout):
                                    f"must be {expected_path!r} for release_id {release!r}")
     else:
         if not _is_release_id(release):
-            raise ValueError("release must be a plain token or UTC timestamp")
+            raise ValueError("release_id must be a plain token or UTC timestamp")
     return release, pointer
 
 

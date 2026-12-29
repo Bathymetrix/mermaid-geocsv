@@ -40,7 +40,10 @@ print(trace.stats.sac)
 
 `create_sac_header=True` requires an absent `stats.sac`. It creates ObsPy's
 standard headers and adds station latitude, longitude, and approximate MERMAID
-station depth (`stdp = measured_pressure / mbar_per_meter`). The rc3 export leaves `stel` undefined.
+station depth. Each pressure-derived depth is `measured_pressure / mbar_per_meter`.
+For a combined window, the anchor supplies latitude and longitude, and `stdp`
+is the arithmetic mean of the available depths from the coverage rows.
+The rc3 export leaves `stel` undefined.
 Depth is in metres positive downward. `mbar_per_meter` defaults to 100.0 and
 accepts a finite positive scale for the depth projection.
 The projection accepts pressure from 0 to 1,125,000 mbar (1,125 bar) and

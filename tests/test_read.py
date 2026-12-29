@@ -60,7 +60,7 @@ def test_complete_example_types_order_and_provenance(tmp_path):
         metadata.field_types['measured_time'] = 'string'
     with pytest.raises(FrozenInstanceError):
         metadata.created = 'changed'
-    converted, = geocsv.read(source, datetime_timezone='Pacific/Honolulu')
+    converted, = geocsv.read(source, output_timezone='Pacific/Honolulu')
     assert converted.measured_time.loc[0].value == table.measured_time.loc[0].value
 
 
@@ -300,7 +300,7 @@ def test_six_digit_timestamp_resolution_and_metadata_immutability():
 
 def test_byte_input_uses_same_parser_and_no_invented_provenance():
     content = FIXTURE.with_name('typed.csv').read_bytes()
-    table, = geocsv.read(content, datetime_timezone="UTC")
+    table, = geocsv.read(content, output_timezone="UTC")
     assert table.attrs["geocsv"].source_path is None
     assert table.attrs["geocsv"].download is None
     assert str(table["derived_time"].dtype).endswith(", UTC]")

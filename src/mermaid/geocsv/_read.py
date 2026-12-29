@@ -172,7 +172,7 @@ _UTC = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]
 def read(
     source: str | PathLike[str] | bytes | GeoCSVFetchResult | list[GeoCSVFetchResult]
     | tuple[GeoCSVFetchResult, ...],
-    *, datetime_timezone: str | tzinfo | None = None,
+    *, output_timezone: str | tzinfo | None = None,
 ) -> list[pd.DataFrame]:
     """Read MERMAID GeoCSV 1.0.0-rc3 into typed tables.
 
@@ -185,7 +185,7 @@ def read(
         and any parsed station must exactly match the manifest instrument ID.
         Bare paths and bytes do not infer retrieval provenance from adjacent
         files. Lists and tuples may contain only fetch results.
-    datetime_timezone : str or datetime.tzinfo, optional
+    output_timezone : str or datetime.tzinfo, optional
         Target display timezone accepted by pandas. Default None retains UTC.
         Input timestamps always require the schema's six-digit UTC spelling.
 
@@ -224,8 +224,8 @@ def read(
             if not isinstance(item, GeoCSVFetchResult):
                 raise TypeError(f"source[{index}] must be a GeoCSVFetchResult, got "
                                 f"{type(item).__name__}. Pass local paths or bytes individually.")
-        return [_read_source(item, datetime_timezone) for item in source]
-    return [_read_source(source, datetime_timezone)]
+        return [_read_source(item, output_timezone) for item in source]
+    return [_read_source(source, output_timezone)]
 
 
 def _open_source(source):
@@ -251,12 +251,12 @@ def _open_source(source):
     return stream, source_path, download
 
 
-def _read_source(source, datetime_timezone):
+def _read_source(source, output_timezone):
     stream, source_path, download = _open_source(source)
     label = source_path or (download.url if download is not None else "<memory>")
     with stream:
         try:
-            return _read_dataset(_source_lines(stream), source_path, datetime_timezone, download)
+            return _read_dataset(_source_lines(stream), source_path, output_timezone, download)
         except GeoCSVError as exc:
             raise GeoCSVError(f"{label}: {exc}") from exc
         except UnicodeDecodeError as exc:
@@ -405,7 +405,7 @@ def _validate_record(record, line_number):
                 raise GeoCSVError(f"line {line_number}: {name} outside [{-limit}, {limit}]")
 
 
-def _read_dataset(lines, source_path, datetime_timezone, download):
+def _read_dataset(lines, source_path, output_timezone, download):
     comments, declarations = _read_header(lines)
     columns, data_lines = _read_records(lines)
     if download is not None and data_lines:
@@ -415,7 +415,7 @@ def _read_dataset(lines, source_path, datetime_timezone, download):
                 f"{download.url}: line {data_lines[0]}: station {station!r} "
                 f"does not match manifest instrument_id {download.instrument_id!r}")
     return _build_table(columns, data_lines, comments, declarations,
-                        source_path, datetime_timezone, download)
+                        source_path, output_timezone, download)
 
 
 def _read_header(lines):
@@ -501,7 +501,7 @@ def _read_records(lines):
     return columns, data_lines
 
 
-def _build_table(columns, data_lines, comments, declarations, source_path, datetime_timezone, download):
+def _build_table(columns, data_lines, comments, declarations, source_path, output_timezone, download):
     """Build typed pandas columns and attach immutable dataset provenance."""
     typed = {}
     for name, kind in zip(_COLUMNS, _TYPES):
@@ -512,8 +512,8 @@ def _build_table(columns, data_lines, comments, declarations, source_path, datet
                 # Six-digit Gregorian epochs can exceed pandas' nanosecond range.
                 # Microsecond storage preserves their complete source precision.
                 array = pd.array(columns[name], dtype="datetime64[us, UTC]")
-            if datetime_timezone is not None:
-                array = array.tz_convert(datetime_timezone)
+            if output_timezone is not None:
+                array = array.tz_convert(output_timezone)
         else:
             array = pd.array(columns[name], dtype={"string": "string", "float": "Float64", "integer": "Int64"}[kind])
         typed[name] = array

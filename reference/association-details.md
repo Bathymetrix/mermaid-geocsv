@@ -39,8 +39,9 @@ waveform.
 
 ## Matching original traces
 
-The signature is `associate(waveforms, tables, *, time_tolerance=0.001,
-allow_first_segment=False, create_sac_header=False)`. It modifies a Trace or Stream in place and
+The signature is `associate(waveforms, tables, *, time_tolerance_seconds=0.001,
+allow_clipped_or_combined=False, create_sac_header=False, mbar_per_meter=100.0)`.
+It modifies a Trace or Stream in place and
 returns `None`. Supply tables from `geocsv.read` with their original
 source indices and immutable GeoCSV metadata.
 
@@ -53,7 +54,7 @@ A standard match requires:
    relabeled, or treated as wildcards. This validates presence, not the
    complete SEED character set or code lengths.
 2. Timezone-aware source starts within the inclusive absolute
-   `time_tolerance` of the waveform start. Comparisons use full UTC integer
+   `time_tolerance_seconds` of the waveform start. Comparisons use full UTC integer
    nanoseconds, including dates stored in microseconds outside pandas'
    nanosecond range. The default is 1 millisecond. An override must be finite
    nonnegative seconds, and zero requires exact equality. `None` is invalid.
@@ -188,7 +189,7 @@ Optional SAC projection leaves `stel` undefined.
 
 ## Clipped and combined windows
 
-For `allow_first_segment=True`:
+For `allow_clipped_or_combined=True`:
 
 1. Use complete exact SNCL, including known empty Location, as in strict mode.
    Require zoned source timestamps and positive integer source sample_count,
@@ -196,7 +197,7 @@ For `allow_first_segment=True`:
    source interval. Its inclusive last sample is
    `derived_time + (sample_count - 1) / sample_rate`, rounded to UTC nanoseconds.
 2. Require exactly one source interval containing the waveform's first sample,
-   allowing the explicit `time_tolerance` at interval boundaries. A preceding
+   allowing the explicit `time_tolerance_seconds` at interval boundaries. A preceding
    interval that ended earlier is not an anchor. Zero or multiple anchors raise.
 3. For a nonstandard match, collect same-SNCL source intervals intersecting the
    waveform window expanded by half a waveform interval at each edge, including
@@ -230,7 +231,7 @@ automatically and no partial attachment is made.
 
 ### Separate absolute matching from grid placement
 
-`time_tolerance` uses its 1 millisecond default for strict original-start
+`time_tolerance_seconds` uses its 1 millisecond default for strict original-start
 matching and containing-anchor boundaries. It never controls coverage-grid
 placement; even zero does not require coincident grids in the anchor fallback.
 The rule is strictly `abs(grid offset) < 0.5 / waveform_sampling_rate`.
@@ -262,10 +263,12 @@ Choose merge behavior explicitly before association.
 
 ## Geographic meaning and later processing
 
-Association copies the geography from the matched GeoCSV row. For combined or clipped
-windows, this is the containing anchor's geography, unchanged. Consult the
-automaid version in the GeoCSV `producer` comment for scientific estimation
-methods and assumptions. Missing pressure remains absent.
+Association copies latitude and longitude from the matched GeoCSV row. For
+combined or clipped windows, these are the containing anchor's coordinates.
+Optional SAC depth is the arithmetic mean of available pressure-derived depths
+from the rows in the coverage report. The raw anchor attachment preserves its
+pressure value, including missing pressure. Consult the automaid version in
+the GeoCSV `producer` comment for scientific estimation methods and assumptions.
 
 Associate the final waveform after any clipping or merging. Later changes to
 Stats, samples, or source tables do not refresh attachments or projections.

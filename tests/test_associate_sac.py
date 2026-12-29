@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 from obspy.io.sac import SACTrace
 
+from associate_examples import SYNTHETIC_SOURCE, trace as synthetic_trace
 from mermaid import geocsv
 
 
@@ -256,7 +257,7 @@ def test_clipped_real_det_uses_containing_anchor_geography(producer_tables, tmp_
     trace, table = event(producer_tables)
     trace.stats.starttime += start_sample / trace.stats.sampling_rate
     trace.data = trace.data[start_sample:start_sample + 25].copy()
-    geocsv.associate(trace, [table], allow_first_segment=True, create_sac_header=True)
+    geocsv.associate(trace, [table], allow_clipped_or_combined=True, create_sac_header=True)
     source = trace.stats.geocsv
     assert source.association.type == "anchor_segment"
     assert source.sample_count != trace.stats.npts == source.association.waveform.sample_count == 25
@@ -269,6 +270,56 @@ def test_clipped_real_det_uses_containing_anchor_geography(producer_tables, tmp_
     assert actual.stel is None
 
 
+def combined_window(pressures):
+    table, = geocsv.read(SYNTHETIC_SOURCE)
+    table = table.loc[[1, 7, 8]].copy()
+    table.loc[1, "data_quality"] = "D"
+    table["measured_pressure"] = pd.array(pressures, dtype="Float64")
+    table.loc[8, "derived_time"] = table.loc[1, "derived_time"] + pd.Timedelta(milliseconds=350)
+    trace = synthetic_trace()
+    trace.data = np.arange(12, dtype=np.float32)
+    return trace, table
+
+
+@pytest.mark.parametrize("pressures, expected_depth", [
+    ([142_200, 144_000, 145_800], 1600.0),
+    ([None, 144_000, 145_800], 1610.0),
+    ([None, None, 145_800], 1620.0),
+    ([None, None, None], None),
+])
+def test_combined_depth_uses_available_covering_rows(pressures, expected_depth, tmp_path):
+    trace, table = combined_window(pressures)
+    geocsv.associate(trace, [table], allow_clipped_or_combined=True,
+                     create_sac_header=True, mbar_per_meter=90.0)
+
+    source = trace.stats.geocsv
+    assert source.association.type == "anchor_segment"
+    assert source.source_index == 1
+    if pressures[0] is None:
+        assert pd.isna(source.measured_pressure)
+    else:
+        assert source.measured_pressure == pressures[0]
+    coverage = source.association.coverage_segments
+    assert [(segment.source_index, segment.waveform_sample_start, segment.waveform_sample_stop)
+            for segment in coverage] == [(1, 0, 4), (7, 4, 10), (8, 7, 12)]
+    assert trace.stats.sac.stla == trace.stats.coordinates.latitude == table.loc[1, "estimated_latitude"]
+    assert trace.stats.sac.stlo == trace.stats.coordinates.longitude == table.loc[1, "estimated_longitude"]
+    path = tmp_path / "combined.sac"
+    trace.write(str(path), format="SAC")
+    assert SACTrace.read(str(path)).stdp == expected_depth
+
+
+def test_combined_depth_checks_nonanchor_source_pressure():
+    trace, table = combined_window([None, None, 145_800])
+    table.loc[7, "data_quality"] = "Q"
+    before = trace.stats.copy()
+
+    with pytest.raises(ValueError, match=r"'source_index': 7.*missing measured_pressure"):
+        geocsv.associate(trace, [table], allow_clipped_or_combined=True, create_sac_header=True)
+
+    assert trace.stats == before
+
+
 def test_stream_mixes_standard_and_anchor_matches_with_fresh_sac_headers(producer_tables):
     """Create independent SAC projections for strict and clipped Stream members."""
     original, table = event(producer_tables)
@@ -278,7 +329,7 @@ def test_stream_mixes_standard_and_anchor_matches_with_fresh_sac_headers(produce
     stream = obspy.Stream([original, clipped])
     before = stream.copy()
 
-    assert geocsv.associate(stream, [table], allow_first_segment=True,
+    assert geocsv.associate(stream, [table], allow_clipped_or_combined=True,
                             create_sac_header=True) is None
     assert [trace.stats.geocsv.association.type for trace in stream] == [
         "single_segment", "anchor_segment"]

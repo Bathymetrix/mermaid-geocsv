@@ -74,11 +74,11 @@ and exports may lose `attrs`.
 
 ## 4. Display timestamps in a different timezone
 
-`datetime_timezone` sets the returned timestamp timezone while preserving the
+`output_timezone` sets the returned timestamp timezone while preserving the
 instant. Input timestamps still use UTC.
 
 ```python
-local_table, = geocsv.read(path, datetime_timezone="America/Los_Angeles")
+local_table, = geocsv.read(path, output_timezone="America/Los_Angeles")
 source_index = gps.index[0]
 utc_time = table.loc[source_index, "measured_time"]
 local_time = local_table.loc[source_index, "measured_time"]

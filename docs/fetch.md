@@ -1,6 +1,6 @@
 # fetch
 
-`geocsv.fetch(instrument_ids=None, *, base_url, output_dir=".", release=None, timeout=30)`
+`geocsv.fetch(instrument_ids=None, *, base_url, output_dir=".", release_id=None, timeout=30)`
 returns a list of immutable `GeoCSVFetchResult` values, one per selected file.
 
 ## Select a snapshot
@@ -10,7 +10,7 @@ returns a list of immutable `GeoCSVFetchResult` values, one per selected file.
   serves testing data.
   [Testing collection](https://bathymetrix.com/geocsv/testing/) ·
   [Hosting runbook](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md)
-- `release=None` resolves `latest.json` once and pins the call to that manifest.
+- `release_id=None` resolves `latest.json` once and pins the call to that manifest.
   Pass an explicit release ID to bypass latest. Use the literal ID, including
   timestamp colons and fractional digits. Only the URL and local directory
   components replace timestamp colons with hyphens. An unavailable pinned

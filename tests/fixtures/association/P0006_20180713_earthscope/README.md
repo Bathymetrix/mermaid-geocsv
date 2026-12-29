@@ -32,7 +32,7 @@ no client trim, explicit merge, interpolation, filling or resampling is needed.
 The request times need not themselves lie on a sample grid.
 
 - Strict association rejects the changed start/count.
-- `allow_first_segment=True` succeeds without a timing override.
+- `allow_clipped_or_combined=True` succeeds without a timing override.
   The REQ range's approximately 21.0 ms offset fits the automatic half-sample
   allowance of approximately 24.991 ms. Strict start/containment tolerance is
   separate from source-grid placement. Exact midpoint ties,

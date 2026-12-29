@@ -36,20 +36,20 @@ table.head()
 Inspect the selected snapshot and its schema:
 
 ```python
-release = downloads[0].provenance.release_id
-print(release)
+release_id = downloads[0].provenance.release_id
+print(release_id)
 print(downloads[0].provenance.testing_only)  # True
 print(table.attrs["geocsv"].schema_version)
 ```
 
-Without `release`, fetch resolves the collection's latest pointer. Latest can change;
+Without `release_id`, fetch resolves the collection's latest pointer. Latest can change;
 retain the returned literal release ID to reproduce this download.
 Fetch requires the manifest to name the P0006 file `P0006.csv`. When
 `read` parses the download, it checks that the file's `station` is `P0006`.
 
 ## 2. Save selected instruments and reuse local files
 
-Pass a list of instrument IDs to select files in that order. Pin `release`
+Pass a list of instrument IDs to select files in that order. Pin `release_id`
 to keep using the snapshot selected above. `output_dir` chooses the parent
 directory. Disk output requires a filesystem that supports hard links.
 If the destination lacks that support, use `output_dir=None` as in the first
@@ -57,9 +57,9 @@ example and pass the in-memory results directly to `geocsv.read`.
 
 ```python
 instrument_ids = ["P0045", "P0006"]
-saved = geocsv.fetch(instrument_ids, base_url=base_url, release=release,
+saved = geocsv.fetch(instrument_ids, base_url=base_url, release_id=release_id,
                      output_dir="geocsv-downloads")
-reused = geocsv.fetch(instrument_ids, base_url=base_url, release=release,
+reused = geocsv.fetch(instrument_ids, base_url=base_url, release_id=release_id,
                       output_dir="geocsv-downloads")
 assert [item.path for item in saved] == [item.path for item in reused]
 for item in saved:
@@ -69,16 +69,16 @@ for item in saved:
 On the second call, `fetch` verifies and reuses the local manifest and payloads.
 The same checks apply to files saved by a concurrent fetch. Conflicting bytes
 raise `FileExistsError`. The directory name uses hyphens in place of timestamp
-colons. Keep the literal `release` value for calls to `fetch`. Pass
+colons. Keep the literal `release_id` value for calls to `fetch`. Pass
 saved results to `read` to retain download provenance. Omit the instrument
 argument to select the entire manifest.
 
 ## 3. Download one instrument from the pinned snapshot
 
-An explicit literal `release` bypasses latest and never falls back:
+An explicit literal `release_id` bypasses latest and never falls back:
 
 ```python
-pinned = geocsv.fetch("P0006", base_url=base_url, release=release, output_dir=None)
+pinned = geocsv.fetch("P0006", base_url=base_url, release_id=release_id, output_dir=None)
 assert pinned[0].content == downloads[0].content
 print(pinned[0].provenance.release_id)
 ```

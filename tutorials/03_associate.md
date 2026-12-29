@@ -81,13 +81,13 @@ Association validates the whole Stream before writing any attachments. The
 ## 3. Associate a clipped window
 
 By default, a clipped trace fails the original start/count match. Opt in to
-`allow_first_segment=True` to use the source segment containing its first sample:
+`allow_clipped_or_combined=True` to use the source segment containing its first sample:
 
 ```python
 window = read_waveforms(str(waveform_path))[0]
 window.trim(starttime=window.stats.starttime + 1,
             endtime=window.stats.endtime - 1)
-geocsv.associate(window, tables, allow_first_segment=True)
+geocsv.associate(window, tables, allow_clipped_or_combined=True)
 print(window.stats.geocsv.association.type)  # anchor_segment
 ```
 
@@ -109,7 +109,7 @@ combined_dir = root / "tests/fixtures/association/P0045_20220115"
 combined = read_waveforms(str(combined_dir / "*.mseed"))
 combined.merge(method=1, interpolation_samples=0, misalignment_threshold=0)
 combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0045.csv")
-geocsv.associate(combined, combined_tables, allow_first_segment=True)
+geocsv.associate(combined, combined_tables, allow_clipped_or_combined=True)
 report = combined[0].stats.geocsv.association
 print(report.type)  # anchor_segment
 for segment in report.coverage_segments:
@@ -119,6 +119,11 @@ for segment in report.coverage_segments:
 Each output line gives the `source_index` of a contributing GeoCSV row and
 its start-inclusive, stop-exclusive range on the combined waveform grid.
 The ranges overlap and their union covers the entire window.
+
+With SAC projection enabled, the anchor supplies latitude and longitude. Each
+covering row with pressure contributes one depth to the arithmetic mean. Both
+rows in this example are REQ segments with missing pressure, so SAC `stdp`
+would be undefined.
 
 For optional `create_sac_header=True` and writing with ObsPy, see the
 [SAC tutorial](04_write-sac.md). See the [association API](../docs/associate.md)

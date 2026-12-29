@@ -3,7 +3,7 @@
 from bisect import bisect_left, bisect_right
 from datetime import datetime
 from decimal import Context, Decimal, InvalidOperation, ROUND_HALF_EVEN, localcontext
-from math import isfinite
+from math import fsum, isfinite
 
 from obspy import Stream, Trace, UTCDateTime
 from obspy.core.util import AttribDict
@@ -74,35 +74,46 @@ def _coordinates(context, record, metadata):
     return AttribDict(projected)
 
 
-def _sac_header(trace, context, record, metadata, coordinates, mbar_per_meter):
-    """Create ObsPy's fresh SAC baseline plus the available station fields."""
+def _sac_depth(trace_id, match, mbar_per_meter):
+    """Return a pressure-derived station depth or None for a REQ without pressure."""
+    dataset_index, record_index, record, metadata = match
+    context = f"{trace_id}: source {_record_context(dataset_index, record_index, metadata)}"
     pressure = record.get("measured_pressure")
     if pressure is None or pd.isna(pressure):
         quality = record.get("data_quality")
         if not isinstance(quality, str) or quality != "D":
             raise ValueError(f"{context}: missing measured_pressure; "
                              "only REQ source rows (data_quality D) may omit depth")
-        depth = -12345.0  # SAC undefined when the source record has no pressure.
-    else:
-        declared_unit = metadata.field_units.get("measured_pressure")
-        if declared_unit != "mbar":
-            raise ValueError(f"{context}: measured_pressure requires declared units mbar, "
-                             f"got {declared_unit!r}")
-        max_pressure_mbar = 1_125_000  # 1,125 bar
-        try:
-            valid = 0 <= pressure <= max_pressure_mbar
-        except TypeError:
-            valid = False
-        if not valid:
-            raise ValueError(
-                f"{context}: SAC depth requires measured_pressure between 0 and "
-                f"{max_pressure_mbar:,} mbar inclusive, got {pressure!r}")
-        depth = float(pressure) / mbar_per_meter
-        max_depth_meters = 11_250
-        if depth > max_depth_meters:
-            raise ValueError(f"{context}: projected SAC depth {depth:g} m exceeds "
-                             f"{max_depth_meters:,} m with mbar_per_meter={mbar_per_meter:g}")
+        return None
+    declared_unit = metadata.field_units.get("measured_pressure")
+    if declared_unit != "mbar":
+        raise ValueError(f"{context}: measured_pressure requires declared units mbar, "
+                         f"got {declared_unit!r}")
+    max_pressure_mbar = 1_125_000  # 1,125 bar
+    try:
+        valid = 0 <= pressure <= max_pressure_mbar
+    except TypeError:
+        valid = False
+    if not valid:
+        raise ValueError(
+            f"{context}: SAC depth requires measured_pressure between 0 and "
+            f"{max_pressure_mbar:,} mbar inclusive, got {pressure!r}")
+    depth = float(pressure) / mbar_per_meter
+    max_depth_meters = 11_250
+    if depth > max_depth_meters:
+        raise ValueError(f"{context}: projected SAC depth {depth:g} m exceeds "
+                         f"{max_depth_meters:,} m with mbar_per_meter={mbar_per_meter:g}")
+    return depth
 
+
+def _sac_header(trace, coordinates, ranges, mbar_per_meter):
+    """Create a SAC baseline with anchor coordinates and mean source depth."""
+    depths = []
+    for match, _, _, _ in ranges:
+        depth = _sac_depth(trace.id, match, mbar_per_meter)
+        if depth is not None:
+            depths.append(depth)
+    depth = fsum(depths) / len(depths) if depths else -12345.0  # SAC undefined.
     sac = SACTrace.from_obspy_trace(trace, keep_sac_header=False)
     headers = sac.to_obspy_trace(round_sampling_interval=False).stats.sac
     headers.update({"stla": coordinates.latitude, "stlo": coordinates.longitude, "stdp": depth})
@@ -274,14 +285,14 @@ def _validate_coverage(trace, overlapping):
     return ranges
 
 
-def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False,
+def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_or_combined=False,
               create_sac_header=False, mbar_per_meter=100.0):
     """Validate and attach metadata for the public association operation.
 
     See ``mermaid.geocsv.associate`` for parameters, errors, and guarantees.
     """
-    if not isinstance(allow_first_segment, bool):
-        raise TypeError("allow_first_segment must be a bool")
+    if not isinstance(allow_clipped_or_combined, bool):
+        raise TypeError("allow_clipped_or_combined must be a bool")
     if not isinstance(create_sac_header, bool):
         raise TypeError("create_sac_header must be a bool")
     if not (is_float(mbar_per_meter) or is_integer(mbar_per_meter)):
@@ -292,10 +303,10 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         raise ValueError("mbar_per_meter must be finite and positive") from exc
     if not isfinite(mbar_per_meter) or mbar_per_meter <= 0:
         raise ValueError("mbar_per_meter must be finite and positive")
-    tolerance_ns = _time_tolerance_ns(time_tolerance)
+    tolerance_ns = _time_tolerance_ns(time_tolerance_seconds)
     traces, indexed_tables = _prepare_inputs(waveforms, tables, create_sac_header)
     datasets = _index_waveform_rows(indexed_tables, traces, tolerance_ns)
-    associations = _match_waveforms(traces, datasets, tolerance_ns, allow_first_segment)
+    associations = _match_waveforms(traces, datasets, tolerance_ns, allow_clipped_or_combined)
     plans = _plan_projections(associations, create_sac_header, mbar_per_meter)
 
     for trace, attachment, coordinates, headers in plans:
@@ -305,14 +316,14 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
             trace.stats.sac = headers
 
 
-def _time_tolerance_ns(time_tolerance):
+def _time_tolerance_ns(time_tolerance_seconds):
     try:
         with localcontext(_SAMPLE_TIME_CONTEXT):
-            tolerance = Decimal(str(time_tolerance))
+            tolerance = Decimal(str(time_tolerance_seconds))
     except InvalidOperation as exc:
-        raise ValueError("time_tolerance must be finite, nonnegative seconds") from exc
+        raise ValueError("time_tolerance_seconds must be finite, nonnegative seconds") from exc
     if not tolerance.is_finite() or tolerance < 0:
-        raise ValueError("time_tolerance must be finite, nonnegative seconds")
+        raise ValueError("time_tolerance_seconds must be finite, nonnegative seconds")
     # All compared times are integer nanoseconds. Floor the inclusive bound exactly.
     numerator, denominator = tolerance.as_integer_ratio()
     return numerator * NANOSECONDS_PER_SECOND // denominator
@@ -526,7 +537,7 @@ def _containing_anchors(trace, datasets, tolerance_ns):
     return anchors
 
 
-def _match_waveforms(traces, datasets, tolerance_ns, allow_first_segment):
+def _match_waveforms(traces, datasets, tolerance_ns, allow_clipped_or_combined):
     """Resolve every match and validate fallback coverage before projection."""
     associations = []
     failures = []
@@ -535,7 +546,7 @@ def _match_waveforms(traces, datasets, tolerance_ns, allow_first_segment):
         matches, candidates = _strict_matches(trace, datasets, sncl, rate, tolerance_ns)
         association_type = "single_segment"
         ranges = None
-        if allow_first_segment:
+        if allow_clipped_or_combined:
             anchors = _containing_anchors(trace, datasets, tolerance_ns)
             if len(anchors) > 1:
                 contexts = [dict(_record_context(item[0], item[1], item[3]),
@@ -567,7 +578,7 @@ def _match_waveforms(traces, datasets, tolerance_ns, allow_first_segment):
                 association_type = "anchor_segment"
         if len(matches) != 1:
             outcome = "no match" if not matches else f"ambiguous ({len(matches)} matches)"
-            if not matches and allow_first_segment and not anchors:
+            if not matches and allow_clipped_or_combined and not anchors:
                 outcome += " (no containing source segment for the waveform start)"
             failures.append(
                 f"trace {trace_index} {trace.id} at {trace.stats.starttime} "
@@ -600,6 +611,6 @@ def _plan_projections(associations, create_sac_header, mbar_per_meter):
         coordinates = _coordinates(context, record, metadata)
         headers = None
         if create_sac_header:
-            headers = _sac_header(trace, context, record, metadata, coordinates, mbar_per_meter)
+            headers = _sac_header(trace, coordinates, ranges, mbar_per_meter)
         plans.append((trace, attachment, coordinates, headers))
     return plans

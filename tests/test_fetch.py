@@ -52,7 +52,7 @@ def test_timestamp_release_identity_urls_and_storage(collection, release, memory
 
     result, = geocsv.fetch("P0006", base_url=collection.url,
                            output_dir=None if memory else collection.client,
-                           release=release if pinned else None)
+                           release_id=release if pinned else None)
     assert result.provenance.release_id == release
     assert result.provenance.manifest == manifest_path.read_bytes()
     assert result.provenance.manifest_url == collection.url + f"releases/{component}/manifest.json"
@@ -81,7 +81,7 @@ def test_timestamp_release_identity_urls_and_storage(collection, release, memory
 ])
 def test_invalid_timestamp_release_rejected_from_arguments_and_pointer(collection, release):
     with pytest.raises(ValueError, match="release"):
-        geocsv.fetch(base_url=collection.url, release=release, output_dir=collection.client)
+        geocsv.fetch(base_url=collection.url, release_id=release, output_dir=collection.client)
     assert collection.requests == []
     (collection.root / "latest.json").write_text(json.dumps({
         "release_id": release, "testing_only": True,
@@ -175,7 +175,7 @@ def test_default_local_output_and_reuse(collection, monkeypatch):
 def test_selected_order_and_explicit_release_bypass_latest(collection):
     (collection.root / "latest.json").unlink()
     results = geocsv.fetch(["P0045", "P0006"], base_url=collection.url,
-                           output_dir=collection.client / "downloads", release="test-001")
+                           output_dir=collection.client / "downloads", release_id="test-001")
     assert [result.provenance.instrument_id for result in results] == ["P0045", "P0006"]
     assert results[0].path.parent == collection.client / "downloads/test-001"
     assert "/latest.json" not in collection.requests
@@ -196,7 +196,7 @@ def test_missing_instrument_has_no_partial_output(collection):
 
 def test_explicit_missing_release_never_falls_back(collection):
     with pytest.raises(geocsv.GeoCSVFetchError, match="404"):
-        geocsv.fetch(base_url=collection.url, release="absent", output_dir=None)
+        geocsv.fetch(base_url=collection.url, release_id="absent", output_dir=None)
     assert collection.requests == ["/releases/absent/manifest.json"]
 
 
@@ -301,7 +301,7 @@ def test_release_directories_remain_distinct(collection):
     manifest["release_id"] = "test-002"
     (second_directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     second, = geocsv.fetch("P0006", base_url=collection.url, output_dir=collection.client,
-                           release="test-002")
+                           release_id="test-002")
     assert first.path.parent.name == "test-001"
     assert second.path.parent.name == "test-002"
     assert first.path.read_bytes() == second.path.read_bytes()
@@ -421,7 +421,7 @@ def test_https_redirect_policy_applies_to_every_fetch_request(collection, monkey
 
 @pytest.mark.parametrize("kwargs", [
     {"instrument_ids": []}, {"instrument_ids": ["P0006", "P0006"]},
-    {"release": "../escape"}, {"timeout": 0}, {"timeout": float("nan")},
+    {"release_id": "../escape"}, {"timeout": 0}, {"timeout": float("nan")},
     {"base_url": "file:///tmp/collection/"},
 ])
 def test_invalid_arguments_do_not_request(collection, kwargs):
