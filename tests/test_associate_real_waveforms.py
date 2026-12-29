@@ -20,23 +20,23 @@ MANIFEST = json.loads((FIXTURE / "manifest.json").read_text())
 PRODUCER_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc4"
 
 
-@pytest.mark.parametrize("allow_clipped_or_combined", [False, True], ids=["strict", "anchor"])
-def test_association_is_independent_of_caller_decimal_precision(allow_clipped_or_combined):
-    waveform_path = (MANIFEST["request"]["path"] if allow_clipped_or_combined
+@pytest.mark.parametrize("allow_trimmed_or_merged", [False, True], ids=["strict", "anchor"])
+def test_association_is_independent_of_caller_decimal_precision(allow_trimmed_or_merged):
+    waveform_path = (MANIFEST["request"]["path"] if allow_trimmed_or_merged
                      else MANIFEST["originals"][0]["mseed"]["path"])
     waveform, = obspy.read(str(FIXTURE / waveform_path), format="MSEED")
     tables = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
     reference = waveform.copy()
-    geocsv.associate(reference, tables, allow_clipped_or_combined=allow_clipped_or_combined)
+    geocsv.associate(reference, tables, allow_trimmed_or_merged=allow_trimmed_or_merged)
 
-    precision = 6 if allow_clipped_or_combined else 12
+    precision = 6 if allow_trimmed_or_merged else 12
     with localcontext(prec=precision, rounding=ROUND_HALF_EVEN):
-        geocsv.associate(waveform, tables, allow_clipped_or_combined=allow_clipped_or_combined)
+        geocsv.associate(waveform, tables, allow_trimmed_or_merged=allow_trimmed_or_merged)
         assert getcontext().prec == precision
         assert getcontext().rounding == ROUND_HALF_EVEN
 
     report = waveform.stats.geocsv.association
-    assert report.type == ("anchor_segment" if allow_clipped_or_combined else "single_segment")
+    assert report.type == ("anchor_segment" if allow_trimmed_or_merged else "single_segment")
     assert report == reference.stats.geocsv.association
 
 
@@ -82,7 +82,7 @@ def test_clipped_earthscope_response_association_and_sac_export(tmp_path):
     assert waveform.stats == original.stats
     np.testing.assert_array_equal(waveform.data, original.data)
     # Source-grid placement is automatic; no absolute time override is needed.
-    geocsv.associate(waveform, tables, allow_clipped_or_combined=True, create_sac_header=True)
+    geocsv.associate(waveform, tables, allow_trimmed_or_merged=True, create_sac_header=True)
     attached = waveform.stats.geocsv
     report = attached.association
     assert report.type == "anchor_segment"
@@ -171,15 +171,15 @@ def test_filtered_and_sorted_table_preserves_source_citations():
     assert (segment.source_index, segment.source_line) == (237, 252)
 
 
-@pytest.mark.parametrize("allow_clipped_or_combined", [False, True])
-def test_missing_req_start_blocks_association_of_matching_det(allow_clipped_or_combined):
+@pytest.mark.parametrize("allow_trimmed_or_merged", [False, True])
+def test_missing_req_start_blocks_association_of_matching_det(allow_trimmed_or_merged):
     tables = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
     tables[0].loc[238, "derived_time"] = pd.NaT
     waveform, = obspy.read(str(FIXTURE / MANIFEST["originals"][0]["mseed"]["path"]))
     before = waveform.copy()
 
     with pytest.raises(ValueError, match=r"'source_index': 238, 'source_line': 253.*derived_time"):
-        geocsv.associate(waveform, tables, allow_clipped_or_combined=allow_clipped_or_combined)
+        geocsv.associate(waveform, tables, allow_trimmed_or_merged=allow_trimmed_or_merged)
 
     assert waveform.stats == before.stats
     np.testing.assert_array_equal(waveform.data, before.data)

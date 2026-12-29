@@ -112,7 +112,7 @@ mutating traces. Source `data_quality` remains independent evidence, not a filte
 The source position is the producer-estimated receiver position at the source
 segment's first sample, irrespective of when a repeat request was made.
 Do not average position over the waveform. Strict association requires original
-start/count agreement. With explicit `allow_clipped_or_combined=True`, a unique
+start/count agreement. With explicit `allow_trimmed_or_merged=True`, a unique
 same-SNCL source interval must contain the downloaded waveform's first sample;
 never assume the nearest earlier row contains it. This supports starts and
 ends inside source segments and longer combined windows. Source `sample_count`
@@ -138,7 +138,7 @@ writing, schemas and persistence guarantees are outside the v1 scope.
 Retain DET Q and REQ D as useful lineage/validation evidence, independent of
 rate. Loss of these distinctions in EarthScope M data, overlaps, contiguity,
 and reconstruction of transformed/merged coverage remain open design questions.
-For clipped or combined windows, copy anchor STLA/STLO and retain the raw anchor
+For trimmed or merged windows, copy anchor STLA/STLO and retain the raw anchor
 row. SAC STDP is the arithmetic mean of available pressure-derived depths from
 the source rows with sample coverage, with one equal contribution per row.
 Leave STDP undefined when all covering rows lack pressure. Preserve each
@@ -314,7 +314,7 @@ authorization to add sibling packages, shared infrastructure or a metapackage.
 
 The intended public Python API is deliberately small and must be documented.
 `geocsv.associate(waveforms, tables, *, time_tolerance_seconds=0.001,
-allow_clipped_or_combined=False, create_sac_header=False, mbar_per_meter=100.0)`
+allow_trimmed_or_merged=False, create_sac_header=False, mbar_per_meter=100.0)`
 attaches uniquely matched station metadata to an ObsPy Trace
 or Stream in place and returns `None`. ObsPy 1.5.1 or newer is a required
 dependency, imported by the package only when association is called. Keep the
@@ -418,7 +418,7 @@ order. Keep committed notebook outputs empty and execution counts unset.
 Extend `tests/test_tutorials.py` whenever a public operation or tutorial pair
 is added; verify content parity and run each tutorial's Python examples in
 order after changing them. Verify that each example actually exercises its
-stated behavior (for example, `allow_clipped_or_combined=True` must reach `anchor_segment`
+stated behavior (for example, `allow_trimmed_or_merged=True` must reach `anchor_segment`
 in its fallback example). Report missing fixture coverage explicitly, and
 distinguish real-data examples from synthetic demonstrations so suitable
 fixtures can be added.

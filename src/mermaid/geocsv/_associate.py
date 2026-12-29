@@ -285,14 +285,14 @@ def _validate_coverage(trace, overlapping):
     return ranges
 
 
-def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_or_combined=False,
+def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_trimmed_or_merged=False,
               create_sac_header=False, mbar_per_meter=100.0):
     """Validate and attach metadata for the public association operation.
 
     See ``mermaid.geocsv.associate`` for parameters, errors, and guarantees.
     """
-    if not isinstance(allow_clipped_or_combined, bool):
-        raise TypeError("allow_clipped_or_combined must be a bool")
+    if not isinstance(allow_trimmed_or_merged, bool):
+        raise TypeError("allow_trimmed_or_merged must be a bool")
     if not isinstance(create_sac_header, bool):
         raise TypeError("create_sac_header must be a bool")
     if not (is_float(mbar_per_meter) or is_integer(mbar_per_meter)):
@@ -306,7 +306,7 @@ def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_
     tolerance_ns = _time_tolerance_ns(time_tolerance_seconds)
     traces, indexed_tables = _prepare_inputs(waveforms, tables, create_sac_header)
     datasets = _index_waveform_rows(indexed_tables, traces, tolerance_ns)
-    associations = _match_waveforms(traces, datasets, tolerance_ns, allow_clipped_or_combined)
+    associations = _match_waveforms(traces, datasets, tolerance_ns, allow_trimmed_or_merged)
     plans = _plan_projections(associations, create_sac_header, mbar_per_meter)
 
     for trace, attachment, coordinates, headers in plans:
@@ -537,7 +537,7 @@ def _containing_anchors(trace, datasets, tolerance_ns):
     return anchors
 
 
-def _match_waveforms(traces, datasets, tolerance_ns, allow_clipped_or_combined):
+def _match_waveforms(traces, datasets, tolerance_ns, allow_trimmed_or_merged):
     """Resolve every match and validate fallback coverage before projection."""
     associations = []
     failures = []
@@ -546,7 +546,7 @@ def _match_waveforms(traces, datasets, tolerance_ns, allow_clipped_or_combined):
         matches, candidates = _strict_matches(trace, datasets, sncl, rate, tolerance_ns)
         association_type = "single_segment"
         ranges = None
-        if allow_clipped_or_combined:
+        if allow_trimmed_or_merged:
             anchors = _containing_anchors(trace, datasets, tolerance_ns)
             if len(anchors) > 1:
                 contexts = [dict(_record_context(item[0], item[1], item[3]),
@@ -578,7 +578,7 @@ def _match_waveforms(traces, datasets, tolerance_ns, allow_clipped_or_combined):
                 association_type = "anchor_segment"
         if len(matches) != 1:
             outcome = "no match" if not matches else f"ambiguous ({len(matches)} matches)"
-            if not matches and allow_clipped_or_combined and not anchors:
+            if not matches and allow_trimmed_or_merged and not anchors:
                 outcome += " (no containing source segment for the waveform start)"
             failures.append(
                 f"trace {trace_index} {trace.id} at {trace.stats.starttime} "

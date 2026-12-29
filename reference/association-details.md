@@ -40,7 +40,7 @@ waveform.
 ## Matching original traces
 
 The signature is `associate(waveforms, tables, *, time_tolerance_seconds=0.001,
-allow_clipped_or_combined=False, create_sac_header=False, mbar_per_meter=100.0)`.
+allow_trimmed_or_merged=False, create_sac_header=False, mbar_per_meter=100.0)`.
 It modifies a Trace or Stream in place and
 returns `None`. Supply tables from `geocsv.read` with their original
 source indices and immutable GeoCSV metadata.
@@ -187,9 +187,9 @@ responsibility; the package provides no sidecar writer or round-trip guarantee.
 at the first sample. `stats.coordinates` contains latitude and longitude.
 Optional SAC projection leaves `stel` undefined.
 
-## Clipped and combined windows
+## Trimmed and merged windows
 
-For `allow_clipped_or_combined=True`:
+For `allow_trimmed_or_merged=True`:
 
 1. Use complete exact SNCL, including known empty Location, as in strict mode.
    Require zoned source timestamps and positive integer source sample_count,

@@ -10,8 +10,9 @@ and optionally create SAC station location headers for writing with ObsPy.
 Geographic metadata describe the MERMAID receiver (station), including its
 approximate depth from water pressure. Optional SAC projections populate only
 `stla`, `stlo`, and `stdp`. The depth scale defaults to `mbar_per_meter=100.0`.
-For a combined window, latitude and longitude come from the anchor and depth
-is the mean of available pressure-derived depths from its coverage rows.
+For a merged window associated with `allow_trimmed_or_merged=True`, latitude
+and longitude come from the anchor and depth is the mean of available
+pressure-derived depths from its coverage rows.
 Defined SAC station depth ranges from 0 to 11,250 m positive downward.
 Earthquake-source metadata and `ev*` header
 projections are outside this package's scope.

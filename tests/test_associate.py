@@ -106,8 +106,8 @@ def test_sncl_mismatch_is_not_repaired_from_geocsv(tables):
 
 
 @pytest.mark.parametrize('location', ['  ', '"  "'])
-@pytest.mark.parametrize('allow_clipped_or_combined', [False, True])
-def test_known_empty_location_associates_exactly(tmp_path, location, allow_clipped_or_combined):
+@pytest.mark.parametrize('allow_trimmed_or_merged', [False, True])
+def test_known_empty_location_associates_exactly(tmp_path, location, allow_trimmed_or_merged):
     source = tmp_path / 'empty_location.csv'
     source.write_text(SYNTHETIC_SOURCE.read_text().replace(',00,BDH,', f',{location},BDH,'))
     tables = geocsv.read(source)
@@ -115,13 +115,13 @@ def test_known_empty_location_associates_exactly(tmp_path, location, allow_clipp
     assert tables[0].loc[1, 'location'] == '  '
     tr = trace()
     tr.stats.location = ''
-    if allow_clipped_or_combined:
+    if allow_trimmed_or_merged:
         tr.data = np.arange(10, dtype=np.float32)
     before = tr.copy()
-    associate(tr, tables, allow_clipped_or_combined=allow_clipped_or_combined)
+    associate(tr, tables, allow_trimmed_or_merged=allow_trimmed_or_merged)
     assert tr.stats.geocsv.location == '  '
     assert tr.stats.geocsv.source_index == 1
-    assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_clipped_or_combined else 'single_segment')
+    assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_trimmed_or_merged else 'single_segment')
     assert all(tr.stats[key] == value for key, value in before.stats.items())
     np.testing.assert_array_equal(tr.data, before.data)
 
@@ -454,12 +454,12 @@ def test_time_matching_does_not_require_source_resolution_metadata(tables):
     assert tr.stats.geocsv.source_index == 1
 
 
-@pytest.mark.parametrize('allow_clipped_or_combined', [False, True])
-def test_masked_gaps_are_not_contiguous_segments(tables, allow_clipped_or_combined):
+@pytest.mark.parametrize('allow_trimmed_or_merged', [False, True])
+def test_masked_gaps_are_not_contiguous_segments(tables, allow_trimmed_or_merged):
     tr = trace()
     tr.data = np.ma.array(np.arange(10, dtype=np.float32), mask=[False] * 5 + [True] + [False] * 4)
     with pytest.raises(ValueError, match='masked gaps'):
-        associate(tr, tables, allow_clipped_or_combined=allow_clipped_or_combined)
+        associate(tr, tables, allow_trimmed_or_merged=allow_trimmed_or_merged)
     assert 'geocsv' not in tr.stats
 
 
@@ -507,26 +507,26 @@ def test_nonreserved_extension_column_is_preserved(tables):
     assert tr.stats.geocsv['ResearchNote'] == 'independent source value'
 
 
-@pytest.mark.parametrize('allow_clipped_or_combined', [False, True])
-def test_batch_starttime_differences_are_signed_and_independent(tables, allow_clipped_or_combined):
+@pytest.mark.parametrize('allow_trimmed_or_merged', [False, True])
+def test_batch_starttime_differences_are_signed_and_independent(tables, allow_trimmed_or_merged):
     offsets_ns = [1, -1, 0]  # Deliberately unsorted. All match the same source record.
     st = obspy.Stream()
     source_time = pd.Timestamp(TIMES['SYN01'])
     for offset_ns in offsets_ns:
         tr = trace()
-        if allow_clipped_or_combined:
+        if allow_trimmed_or_merged:
             tr.data = np.arange(10, dtype=np.float32)
         tr.stats.starttime = obspy.UTCDateTime(ns=source_time.value + offset_ns)
         st.append(tr)
     before = [deepcopy(tr.stats) for tr in st]
 
-    associate(st, tables, allow_clipped_or_combined=allow_clipped_or_combined)
+    associate(st, tables, allow_trimmed_or_merged=allow_trimmed_or_merged)
 
     for tr, offset_ns, original in zip(st, offsets_ns, before):
         assert tr.stats.geocsv.association.waveform_start_offset_seconds == offset_ns / 1_000_000_000
         assert tr.stats.geocsv.derived_time == source_time
         assert tr.stats.geocsv.source_index == 1
-        assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_clipped_or_combined else 'single_segment')
+        assert tr.stats.geocsv.association.type == ('anchor_segment' if allow_trimmed_or_merged else 'single_segment')
         assert all(tr.stats[key] == value for key, value in original.items())
     assert len({id(tr.stats.geocsv) for tr in st}) == len(st)
 

@@ -40,7 +40,7 @@ between first and last samples). This timing placement is explicit and is not
 a statement that the original grids were identical.
 
 Strict association rejects the changed count.
-`allow_clipped_or_combined=True` succeeds without a time-tolerance override:
+`allow_trimmed_or_merged=True` succeeds without a time-tolerance override:
 source ranges `[0, 9696)` and `[9683, 45683)` uniquely fit within half a
 waveform interval, approximately 24.991 ms. It attaches subset row 4 with type
 `anchor_segment` without changing the source row or merged samples. Strict start

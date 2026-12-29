@@ -16,16 +16,16 @@ from mermaid.geocsv import associate
 def test_first_segment_permission_requires_a_boolean(tables, value):
     tr = trace()
     tr.data = np.arange(10, dtype=np.float32)
-    with pytest.raises(TypeError, match='allow_clipped_or_combined must be a bool'):
-        associate(tr, tables, allow_clipped_or_combined=value)
+    with pytest.raises(TypeError, match='allow_trimmed_or_merged must be a bool'):
+        associate(tr, tables, allow_trimmed_or_merged=value)
     assert 'geocsv' not in tr.stats
 
 
-@pytest.mark.parametrize('allow_clipped_or_combined', [False, True])
-def test_standard_match_label_with_or_without_first_segment_permission(tables, allow_clipped_or_combined):
+@pytest.mark.parametrize('allow_trimmed_or_merged', [False, True])
+def test_standard_match_label_with_or_without_first_segment_permission(tables, allow_trimmed_or_merged):
     tr = trace()
     tr.stats.mseed = {'dataquality': 'M'}
-    associate(tr, tables, allow_clipped_or_combined=allow_clipped_or_combined)
+    associate(tr, tables, allow_trimmed_or_merged=allow_trimmed_or_merged)
     assert tr.stats.geocsv.association.type == 'single_segment'
     assert tr.stats.mseed.dataquality == 'M'
 
@@ -41,7 +41,7 @@ def test_first_segment_requires_opt_in_and_preserves_anchor_and_waveform(tables)
     assert str(SYNTHETIC_SOURCE.resolve()) in str(exc.value)
     assert "'source_index': 1" in str(exc.value)
     assert tr.stats == before.stats
-    associate(tr, tables, allow_clipped_or_combined=True)
+    associate(tr, tables, allow_trimmed_or_merged=True)
     assert tr.stats.geocsv.association.type == 'anchor_segment'
     assert tr.stats.geocsv.sample_count == 4
     assert tr.stats.geocsv.data_quality == 'Q'
@@ -62,7 +62,7 @@ def test_clipped_windows_require_containing_anchor_and_complete_coverage(
     before = tr.copy()
     with pytest.raises(ValueError, match='no match'):
         associate(tr, tables)
-    associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+    associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
     assert tr.stats.geocsv.association.type == 'anchor_segment'
     assert tr.stats.geocsv.source_index == anchor_index
     assert tr.stats.geocsv.sample_count == tables[0].loc[anchor_index, 'sample_count']
@@ -79,7 +79,7 @@ def test_nearest_prior_row_is_not_a_containing_anchor(tables, offset_ns):
     tr.stats.starttime = obspy.UTCDateTime(ns=tr.stats.starttime.ns + offset_ns)
     tr.data = np.arange(1, dtype=np.float32)
     with pytest.raises(ValueError, match='no match'):
-        associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+        associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
     assert 'geocsv' not in tr.stats
 
 
@@ -89,7 +89,7 @@ def test_earlier_containing_row_wins_over_a_nearer_row_that_already_ended(tables
     tr = trace()
     tr.stats.starttime += 0.4
     tr.data = np.arange(2, dtype=np.float32)
-    associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+    associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
     assert tr.stats.geocsv.source_index == 1
     assert tr.stats.geocsv.sample_count == 20
     assert tr.stats.coordinates.latitude == 10
@@ -100,7 +100,7 @@ def test_containment_accepts_nearest_sample_start_with_exact_time_tolerance(tabl
     tr.stats.starttime = obspy.UTCDateTime(ns=tr.stats.starttime.ns + 50_100_001)
     tr.data = np.arange(2, dtype=np.float32)
     original = tr.copy()
-    associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+    associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
     assert tr.stats.geocsv.association.type == 'anchor_segment'
     assert tr.stats.geocsv.association.max_sample_grid_offset.seconds == 0.000100001
     assert tr.stats.starttime.ns == original.stats.starttime.ns
@@ -118,7 +118,7 @@ def test_containing_anchor_ambiguity_lists_all_affected_traces_and_source_lines(
     stream = obspy.Stream([tr, tr.copy()])
     before = [item.copy() for item in stream]
     with pytest.raises(ValueError, match='ambiguous .*containing anchor rows') as exc:
-        associate(stream, tables, allow_clipped_or_combined=True)
+        associate(stream, tables, allow_trimmed_or_merged=True)
     message = str(exc.value)
     assert 'trace 0 MH.SYN01.00.BDH' in message
     assert 'trace 1 MH.SYN01.00.BDH' in message
@@ -141,7 +141,7 @@ def test_overlapping_source_ranges_count_each_sample_once(tables):
     stream.merge(method=1, misalignment_threshold=0)
     tr, = stream
     assert tr.stats.npts == 8
-    associate(tr, tables, allow_clipped_or_combined=True)
+    associate(tr, tables, allow_trimmed_or_merged=True)
     report = tr.stats.geocsv.association
     assert [(segment.waveform_sample_start, segment.waveform_sample_stop)
             for segment in report.coverage_segments] == [(0, 4), (2, 8)]
@@ -156,7 +156,7 @@ def test_merged_coverage_rejects_ambiguous_grid_alignment(tables):
     tr.data = np.arange(10, dtype=np.float32)
     tables[0].loc[7, 'derived_time'] += pd.Timedelta(milliseconds=25)
     with pytest.raises(ValueError, match='exactly halfway.*ambiguous'):
-        associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+        associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
     assert 'geocsv' not in tr.stats
 
 
@@ -167,7 +167,7 @@ def test_exact_merged_alignment_uses_integer_nanosecond_sample_times(tables):
     tr = trace()
     tr.stats.sampling_rate = 3.0
     tr.data = np.arange(10, dtype=np.float32)
-    associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+    associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
     assert tr.stats.geocsv.association.type == 'anchor_segment'
     assert tr.stats.geocsv.association.waveform_start_offset_seconds == 0
 
@@ -178,7 +178,7 @@ def test_later_merged_count_failure_leaves_entire_batch_unchanged(tables):
     stream = obspy.Stream([first, second])
     before = [tr.copy() for tr in stream]
     with pytest.raises(ValueError, match=r'requires exactly npts=11.*\[10, 11\)') as exc:
-        associate(stream, tables, allow_clipped_or_combined=True)
+        associate(stream, tables, allow_trimmed_or_merged=True)
     assert "Last source range [4, 10)" in str(exc.value)
     assert "'source_index': 8, 'source_line': 19" in str(exc.value)
     for tr, original in zip(stream, before):
@@ -213,7 +213,7 @@ def test_combined_window_requires_gap_free_grid_coverage(tables, problem):
         tr.data = np.arange(60004, dtype=np.float32)
     before = tr.copy()
     with pytest.raises(ValueError, match='source coverage') as exc:
-        associate(tr, tables, allow_clipped_or_combined=True)
+        associate(tr, tables, allow_trimmed_or_merged=True)
     if problem == 'gap':
         message = str(exc.value)
         assert message.count(tr.id) == 1
@@ -231,7 +231,7 @@ def test_combined_window_accepts_small_grid_offsets(tables, offset_ns):
     tables[0].loc[7, 'derived_time'] += pd.Timedelta(nanoseconds=offset_ns)
     tr = trace()
     tr.data = np.arange(10, dtype=np.float32)
-    associate(tr, tables, allow_clipped_or_combined=True)
+    associate(tr, tables, allow_trimmed_or_merged=True)
     assert tr.stats.geocsv.association.type == 'anchor_segment'
 
 
@@ -254,7 +254,7 @@ def test_first_segment_permission_does_not_bypass_other_requirements(tables, pro
         tables[0].loc[1, 'sample_count'] = pd.NA
     before = tr.copy()
     with pytest.raises(ValueError):
-        associate(tr, tables, allow_clipped_or_combined=True)
+        associate(tr, tables, allow_trimmed_or_merged=True)
     assert tr.stats == before.stats
     np.testing.assert_array_equal(tr.data, before.data)
 
@@ -266,9 +266,9 @@ def test_mixed_batch_labels_and_failure_atomicity(tables):
     st = obspy.Stream([first, second, bad])
     before = [deepcopy(tr.stats) for tr in st]
     with pytest.raises(ValueError, match='requires both'):
-        associate(st, tables, allow_clipped_or_combined=True)
+        associate(st, tables, allow_trimmed_or_merged=True)
     assert [tr.stats for tr in st] == before
-    associate(obspy.Stream([first, second]), tables, allow_clipped_or_combined=True)
+    associate(obspy.Stream([first, second]), tables, allow_trimmed_or_merged=True)
     assert first.stats.geocsv.association.type == 'single_segment'
     assert second.stats.geocsv.association.type == 'anchor_segment'
     assert first.stats.geocsv is not second.stats.geocsv
@@ -281,7 +281,7 @@ def test_anchor_report_retains_original_segments_and_clipped_ranges(tables):
     tr = trace()
     tr.stats.starttime += 0.05
     tr.data = np.arange(6, dtype=np.float32)
-    associate(tr, tables, allow_clipped_or_combined=True)
+    associate(tr, tables, allow_trimmed_or_merged=True)
     report = tr.stats.geocsv.association
     assert report.type == 'anchor_segment'
     assert report.waveform_start_offset_seconds == 0.05
@@ -315,14 +315,14 @@ def test_half_sample_placement_boundary(tables, rate, boundary_offset_ns):
         + pd.Timedelta(nanoseconds=4 * interval_ns + interval_ns // 2 + boundary_offset_ns))
     original = tr.copy()
     if boundary_offset_ns < 0:
-        associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+        associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
         report = tr.stats.geocsv.association
         assert report.coverage_segments[1].waveform_sample_start == 4
         assert report.max_sample_grid_offset.seconds == (interval_ns // 2 - 1) / 1e9
     else:
         message = 'exactly halfway' if boundary_offset_ns == 0 else 'gap at sample 4'
         with pytest.raises(ValueError, match=message):
-            associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+            associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
         assert tr.stats == original.stats
     np.testing.assert_array_equal(tr.data, original.data)
 
@@ -331,7 +331,7 @@ def test_coverage_includes_source_start_just_beyond_waveform_end(tables):
     tr = trace()
     tr.data = np.arange(5, dtype=np.float32)
     tables[0].loc[7, 'derived_time'] += pd.Timedelta(milliseconds=20)
-    associate(tr, tables, allow_clipped_or_combined=True, time_tolerance_seconds=0)
+    associate(tr, tables, allow_trimmed_or_merged=True, time_tolerance_seconds=0)
     segment = tr.stats.geocsv.association.coverage_segments[1]
     assert segment.starttime > tr.stats.endtime
     assert (segment.waveform_sample_start, segment.waveform_sample_stop) == (4, 5)

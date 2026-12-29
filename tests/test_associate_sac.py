@@ -257,7 +257,7 @@ def test_clipped_real_det_uses_containing_anchor_geography(producer_tables, tmp_
     trace, table = event(producer_tables)
     trace.stats.starttime += start_sample / trace.stats.sampling_rate
     trace.data = trace.data[start_sample:start_sample + 25].copy()
-    geocsv.associate(trace, [table], allow_clipped_or_combined=True, create_sac_header=True)
+    geocsv.associate(trace, [table], allow_trimmed_or_merged=True, create_sac_header=True)
     source = trace.stats.geocsv
     assert source.association.type == "anchor_segment"
     assert source.sample_count != trace.stats.npts == source.association.waveform.sample_count == 25
@@ -289,7 +289,7 @@ def combined_window(pressures):
 ])
 def test_combined_depth_uses_available_covering_rows(pressures, expected_depth, tmp_path):
     trace, table = combined_window(pressures)
-    geocsv.associate(trace, [table], allow_clipped_or_combined=True,
+    geocsv.associate(trace, [table], allow_trimmed_or_merged=True,
                      create_sac_header=True, mbar_per_meter=90.0)
 
     source = trace.stats.geocsv
@@ -315,7 +315,7 @@ def test_combined_depth_checks_nonanchor_source_pressure():
     before = trace.stats.copy()
 
     with pytest.raises(ValueError, match=r"'source_index': 7.*missing measured_pressure"):
-        geocsv.associate(trace, [table], allow_clipped_or_combined=True, create_sac_header=True)
+        geocsv.associate(trace, [table], allow_trimmed_or_merged=True, create_sac_header=True)
 
     assert trace.stats == before
 
@@ -329,7 +329,7 @@ def test_stream_mixes_standard_and_anchor_matches_with_fresh_sac_headers(produce
     stream = obspy.Stream([original, clipped])
     before = stream.copy()
 
-    assert geocsv.associate(stream, [table], allow_clipped_or_combined=True,
+    assert geocsv.associate(stream, [table], allow_trimmed_or_merged=True,
                             create_sac_header=True) is None
     assert [trace.stats.geocsv.association.type for trace in stream] == [
         "single_segment", "anchor_segment"]

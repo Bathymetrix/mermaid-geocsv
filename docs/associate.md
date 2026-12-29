@@ -1,6 +1,6 @@
 # associate
 
-`geocsv.associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_or_combined=False, create_sac_header=False, mbar_per_meter=100.0)`
+`geocsv.associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_trimmed_or_merged=False, create_sac_header=False, mbar_per_meter=100.0)`
 attaches MERMAID receiver metadata in place to a MiniSEED-derived ObsPy
 `Trace` or `Stream` and returns `None`. The
 [standard installation](installation.md#package-installation) includes ObsPy.
@@ -24,7 +24,7 @@ or sample rate raises `ValueError` with the source row and line.
   tolerance is `time_tolerance_seconds` in seconds (1 ms by default), the sample
   count must agree exactly, and the inclusive rate tolerance is 0.00001 Hz.
   The report type is `single_segment`.
-- **Clipped or combined windows.** With `allow_clipped_or_combined=True`, exactly
+- **Trimmed or merged windows.** With `allow_trimmed_or_merged=True`, exactly
   one source segment must contain the first waveform sample, allowing
   `time_tolerance_seconds` at the interval boundaries. If that segment also passes
   the original-segment rules, the match is `single_segment`. Otherwise, the
@@ -65,7 +65,7 @@ and SAC and MiniSEED serialization omit the full association report.
 come from the matched row or window anchor. Each source depth is approximately
 `measured_pressure / mbar_per_meter` metres positive downward, with pressure in
 mbar. `mbar_per_meter` must be finite and positive and defaults to 100.0.
-For a clipped or combined window, `stdp` is the arithmetic mean of the
+For a trimmed or merged window, `stdp` is the arithmetic mean of the
 available depths from the source rows with sample coverage. Each distinct row
 with pressure contributes once, with equal weight regardless of overlap or
 covered duration. The raw GeoCSV attachment retains the anchor row as supplied.

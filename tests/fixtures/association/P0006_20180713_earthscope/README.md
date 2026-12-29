@@ -32,7 +32,7 @@ no client trim, explicit merge, interpolation, filling or resampling is needed.
 The request times need not themselves lie on a sample grid.
 
 - Strict association rejects the changed start/count.
-- `allow_clipped_or_combined=True` succeeds without a timing override.
+- `allow_trimmed_or_merged=True` succeeds without a timing override.
   The REQ range's approximately 21.0 ms offset fits the automatic half-sample
   allowance of approximately 24.991 ms. Strict start/containment tolerance is
   separate from source-grid placement. Exact midpoint ties,
@@ -61,7 +61,7 @@ this evidence without inferring acquisition lineage from quality M.
 
 See [`tests/test_associate_real_waveforms.py`](../../../test_associate_real_waveforms.py),
 [open archive questions](../../../../notes/open-questions.md#association-scientific-questions), and
-[current coverage policy](../../../../reference/association-details.md#clipped-and-combined-windows).
+[current coverage policy](../../../../reference/association-details.md#trimmed-and-merged-windows).
 ObsPy source was inspected read-only at
 `50033e1daf95233cd4f30e95a49c37fd50be2ccd`, separately from installed 1.5.1,
 including the FDSN client's parse/trim boundary. The fixture test reads the

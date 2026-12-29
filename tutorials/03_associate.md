@@ -78,16 +78,16 @@ for item in stream:
 Association validates the whole Stream before writing any attachments. The
 [association tests](../tests/test_associate.py) exercise batch failures.
 
-## 3. Associate a clipped window
+## 3. Associate a trimmed window
 
-By default, a clipped trace fails the original start/count match. Opt in to
-`allow_clipped_or_combined=True` to use the source segment containing its first sample:
+By default, a trimmed trace fails the original start/count match. Opt in to
+`allow_trimmed_or_merged=True` to use the source segment containing its first sample:
 
 ```python
 window = read_waveforms(str(waveform_path))[0]
 window.trim(starttime=window.stats.starttime + 1,
             endtime=window.stats.endtime - 1)
-geocsv.associate(window, tables, allow_clipped_or_combined=True)
+geocsv.associate(window, tables, allow_trimmed_or_merged=True)
 print(window.stats.geocsv.association.type)  # anchor_segment
 ```
 
@@ -96,7 +96,7 @@ remains the source segment's first-sample position, adopted for the window
 using the unchanged producer estimate. Clip or combine waveforms before
 association so the report describes the final window.
 
-## 4. Associate a combined window
+## 4. Associate a merged window
 
 This real P0045 example explicitly merges two overlapping original segments
 with ObsPy, taking the later trace's values in the overlap. This is a processing
@@ -109,7 +109,7 @@ combined_dir = root / "tests/fixtures/association/P0045_20220115"
 combined = read_waveforms(str(combined_dir / "*.mseed"))
 combined.merge(method=1, interpolation_samples=0, misalignment_threshold=0)
 combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc4/P0045.csv")
-geocsv.associate(combined, combined_tables, allow_clipped_or_combined=True)
+geocsv.associate(combined, combined_tables, allow_trimmed_or_merged=True)
 report = combined[0].stats.geocsv.association
 print(report.type)  # anchor_segment
 for segment in report.coverage_segments:

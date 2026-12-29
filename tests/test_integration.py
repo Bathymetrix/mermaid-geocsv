@@ -43,7 +43,7 @@ def test_real_download_read_associate_write_sac_pipeline(collection, memory, cli
     if clipped:
         trace.stats.starttime += 10 / trace.stats.sampling_rate
         trace.data = trace.data[10:110].copy()
-    geocsv.associate(trace, tables, time_tolerance_seconds=0.001, allow_clipped_or_combined=clipped,
+    geocsv.associate(trace, tables, time_tolerance_seconds=0.001, allow_trimmed_or_merged=clipped,
                      create_sac_header=True)
     assert trace.stats.geocsv.metadata.download is downloads[0].provenance
     assert trace.stats.geocsv.association.type == ('anchor_segment' if clipped else 'single_segment')

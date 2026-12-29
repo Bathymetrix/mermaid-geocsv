@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.35.0"
+__version__ = "0.36.0"
 
 __all__ = [
     "__version__",
@@ -28,7 +28,7 @@ __all__ = [
 ]
 
 
-def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_or_combined=False,
+def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_trimmed_or_merged=False,
               create_sac_header=False, mbar_per_meter=100.0):
     """Attach uniquely matched GeoCSV station metadata to ObsPy waveforms.
 
@@ -53,11 +53,11 @@ def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_
         Inclusive absolute start/containment tolerance in seconds. Default 0.001
         is 1 millisecond; zero requires exact times. Must be finite and nonnegative.
         Comparisons use integer UTC nanoseconds across the reader's date range.
-    allow_clipped_or_combined : bool, optional
+    allow_trimmed_or_merged : bool, optional
         Default False requires the original segment's sample count. True permits
-        a clipped or combined window with one source segment containing its start
-        and gap-free source sample coverage of its grid. Multiple containing anchors
-        raise, even if one passes standard matching. No waveform merge is performed.
+        a window that has been trimmed, merged, or both, with one source segment
+        containing its start and gap-free source sample coverage of its grid.
+        Multiple containing anchors raise, even if one passes standard matching.
     create_sac_header : bool, optional
         Default False leaves ``stats.sac`` untouched. True requires it to be absent
         and creates ObsPy's fresh SAC baseline. ``stla`` and ``stlo`` come from
@@ -106,5 +106,5 @@ def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_
     from ._associate import associate as _associate
 
     return _associate(waveforms, tables, time_tolerance_seconds=time_tolerance_seconds,
-                      allow_clipped_or_combined=allow_clipped_or_combined,
+                      allow_trimmed_or_merged=allow_trimmed_or_merged,
                       create_sac_header=create_sac_header, mbar_per_meter=mbar_per_meter)
