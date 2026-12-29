@@ -6,7 +6,7 @@ from mermaid import geocsv
 
 
 def test_package_version():
-    assert geocsv.__version__ == "0.32.0"
+    assert geocsv.__version__ == "0.33.0"
 
 
 def test_fetch_public_api():
@@ -21,7 +21,8 @@ def test_fetch_public_api():
 def test_associate_public_signature():
     assert "associate" in geocsv.__all__
     assert str(inspect.signature(geocsv.associate)) == (
-        "(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False, create_sac_header=False)"
+        "(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False, "
+        "create_sac_header=False, mbar_per_meter=100.0)"
     )
 
 

@@ -74,7 +74,7 @@ def _coordinates(context, record, metadata):
     return AttribDict(projected)
 
 
-def _sac_header(trace, context, record, metadata, coordinates):
+def _sac_header(trace, context, record, metadata, coordinates, mbar_per_meter):
     """Create ObsPy's fresh SAC baseline plus the available station fields."""
     pressure = record.get("measured_pressure")
     if pressure is None or pd.isna(pressure):
@@ -97,9 +97,11 @@ def _sac_header(trace, context, record, metadata, coordinates):
             raise ValueError(
                 f"{context}: SAC depth requires measured_pressure between 0 and "
                 f"{max_pressure_mbar:,} mbar inclusive, got {pressure!r}")
-        # MERMAID station depth for SAC stdp: 100 mbar = 1 dbar, approximately 1 m.
-        # This station projection supplies no earthquake-source (ev*) metadata.
-        depth = float(pressure) / 100
+        depth = float(pressure) / mbar_per_meter
+        max_depth_meters = 11_250
+        if depth > max_depth_meters:
+            raise ValueError(f"{context}: projected SAC depth {depth:g} m exceeds "
+                             f"{max_depth_meters:,} m with mbar_per_meter={mbar_per_meter:g}")
 
     sac = SACTrace.from_obspy_trace(trace, keep_sac_header=False)
     headers = sac.to_obspy_trace(round_sampling_interval=False).stats.sac
@@ -273,7 +275,7 @@ def _validate_coverage(trace, overlapping):
 
 
 def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False,
-              create_sac_header=False):
+              create_sac_header=False, mbar_per_meter=100.0):
     """Validate and attach metadata for the public association operation.
 
     See ``mermaid.geocsv.associate`` for parameters, errors, and guarantees.
@@ -282,11 +284,19 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
         raise TypeError("allow_first_segment must be a bool")
     if not isinstance(create_sac_header, bool):
         raise TypeError("create_sac_header must be a bool")
+    if not (is_float(mbar_per_meter) or is_integer(mbar_per_meter)):
+        raise TypeError("mbar_per_meter must be a real number")
+    try:
+        mbar_per_meter = float(mbar_per_meter)
+    except OverflowError as exc:
+        raise ValueError("mbar_per_meter must be finite and positive") from exc
+    if not isfinite(mbar_per_meter) or mbar_per_meter <= 0:
+        raise ValueError("mbar_per_meter must be finite and positive")
     tolerance_ns = _time_tolerance_ns(time_tolerance)
     traces, indexed_tables = _prepare_inputs(waveforms, tables, create_sac_header)
     datasets = _index_waveform_rows(indexed_tables, traces, tolerance_ns)
     associations = _match_waveforms(traces, datasets, tolerance_ns, allow_first_segment)
-    plans = _plan_projections(associations, create_sac_header)
+    plans = _plan_projections(associations, create_sac_header, mbar_per_meter)
 
     for trace, attachment, coordinates, headers in plans:
         trace.stats.geocsv = attachment
@@ -576,7 +586,7 @@ def _match_waveforms(traces, datasets, tolerance_ns, allow_first_segment):
     return associations
 
 
-def _plan_projections(associations, create_sac_header):
+def _plan_projections(associations, create_sac_header, mbar_per_meter):
     """Build and validate all fresh attachments before modifying any trace."""
     plans = []
     for trace, anchor, association_type, ranges in associations:
@@ -588,6 +598,8 @@ def _plan_projections(associations, create_sac_header):
                                  "association": _association_details(
                                      trace, anchor, association_type, ranges)})
         coordinates = _coordinates(context, record, metadata)
-        headers = _sac_header(trace, context, record, metadata, coordinates) if create_sac_header else None
+        headers = None
+        if create_sac_header:
+            headers = _sac_header(trace, context, record, metadata, coordinates, mbar_per_meter)
         plans.append((trace, attachment, coordinates, headers))
     return plans

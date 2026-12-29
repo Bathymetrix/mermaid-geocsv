@@ -40,10 +40,11 @@ print(trace.stats.sac)
 
 `create_sac_header=True` requires an absent `stats.sac`. It creates ObsPy's
 standard headers and adds station latitude, longitude, and approximate MERMAID
-station depth (`stdp = measured_pressure / 100`). The rc3 export leaves `stel` undefined.
-Depth is in metres positive downward, with pressure in mbar (100 mbar approximately 1 m).
-The SAC depth projection accepts 0 to 1,125,000 mbar (1,125 bar), inclusive,
-giving a defined `stdp` range of 0 to 11,250 m.
+station depth (`stdp = measured_pressure / mbar_per_meter`). The rc3 export leaves `stel` undefined.
+Depth is in metres positive downward. `mbar_per_meter` defaults to 100.0 and
+accepts a finite positive scale for the depth projection.
+The projection accepts pressure from 0 to 1,125,000 mbar (1,125 bar) and
+depth from 0 to 11,250 m, inclusive.
 These are station-location `st*` projections; earthquake-source `ev*` headers
 are not populated. The [SAC mapping](../docs/associate.md#sac-headers) defines
 units and the missing-REQ-pressure exception. Samples remain raw counts.

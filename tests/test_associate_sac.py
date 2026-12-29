@@ -137,6 +137,36 @@ def test_sac_depth_bounds_roundtrip(producer_tables, tmp_path, pressure, depth):
     assert SACTrace.read(str(path)).stdp == depth
 
 
+def test_custom_sac_depth_scale_roundtrip(producer_tables, tmp_path):
+    trace, table = event(producer_tables)
+    pressure = table["measured_pressure"].iloc[0]
+    expected_depth = pressure / 80.0
+
+    geocsv.associate(trace, [table], create_sac_header=True, mbar_per_meter=80.0)
+
+    assert trace.stats.geocsv.measured_pressure == pressure
+    assert trace.stats.sac.stdp == expected_depth
+    path = tmp_path / "scaled-depth.sac"
+    trace.write(str(path), format="SAC")
+    assert SACTrace.read(str(path)).stdp == np.float32(expected_depth)
+
+
+@pytest.mark.parametrize("scale, error_type, message", [
+    (0, ValueError, "finite and positive"),
+    (float("inf"), ValueError, "finite and positive"),
+    (True, TypeError, "real number"),
+    (10, ValueError, "projected SAC depth.*exceeds"),
+])
+def test_invalid_sac_depth_scale_fails_without_mutation(producer_tables, scale, error_type, message):
+    trace, table = event(producer_tables)
+    before = trace.stats.copy()
+
+    with pytest.raises(error_type, match=message):
+        geocsv.associate(trace, [table], create_sac_header=True, mbar_per_meter=scale)
+
+    assert trace.stats == before
+
+
 @pytest.mark.parametrize("pressure", [np.nextafter(1_125_000.0, np.inf), 1e41],
                          ids=["just-above-limit", "float32-overflow"])
 def test_pressure_above_sac_limit_raises_without_mutation(producer_tables, pressure):

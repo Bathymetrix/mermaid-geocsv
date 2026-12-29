@@ -1,6 +1,6 @@
 # associate
 
-`geocsv.associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False, create_sac_header=False)`
+`geocsv.associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False, create_sac_header=False, mbar_per_meter=100.0)`
 attaches MERMAID receiver metadata in place to a MiniSEED-derived ObsPy
 `Trace` or `Stream` and returns `None`. The
 [standard installation](installation.md#package-installation) includes ObsPy.
@@ -63,10 +63,11 @@ and SAC and MiniSEED serialization omit the full association report.
 `create_sac_header=True` requires `stats.sac` to be absent. It adds `stla`,
 `stlo`, and `stdp` to a fresh ObsPy SAC baseline. Latitude and longitude
 come from the matched row. Station depth is approximately
-`measured_pressure / 100` metres positive downward, with pressure in mbar.
-The SAC depth projection accepts measured pressure from 0 to 1,125,000 mbar
-(1,125 bar), inclusive. This gives a defined `stdp` range of 0 to 11,250 m.
-Pressure outside this range raises before any metadata is attached.
+`measured_pressure / mbar_per_meter` metres positive downward, with pressure
+in mbar. `mbar_per_meter` must be finite and positive and defaults to 100.0.
+The scale applies to `stdp` only. The SAC depth projection accepts measured
+pressure from 0 to 1,125,000 mbar (1,125 bar) and projected depth from 0 to
+11,250 m, inclusive. Values outside these ranges raise before attachment.
 A row for a REQ segment (source quality D) may omit pressure, leaving
 `stdp` undefined.
 Elevation (`stel`) is undefined. Write with ObsPy's `Trace.write` or

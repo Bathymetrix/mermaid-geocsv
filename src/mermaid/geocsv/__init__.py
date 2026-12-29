@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.32.0"
+__version__ = "0.33.0"
 
 __all__ = [
     "__version__",
@@ -29,7 +29,7 @@ __all__ = [
 
 
 def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=False,
-              create_sac_header=False):
+              create_sac_header=False, mbar_per_meter=100.0):
     """Attach uniquely matched GeoCSV station metadata to ObsPy waveforms.
 
     Parameters
@@ -61,13 +61,16 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     create_sac_header : bool, optional
         Default False leaves ``stats.sac`` untouched. True requires it to be absent
         and creates ObsPy's fresh SAC baseline plus ``stla``, ``stlo``, and
-        ``stdp`` from the matched record. Station depth is
-        approximately ``measured_pressure / 100`` metres positive downward
-        for rc3, with pressure in mbar. The SAC depth projection requires
-        pressure between 0 and 1,125,000 mbar, inclusive.
+        ``stdp`` from the matched record. The SAC depth projection accepts
+        pressure between 0 and 1,125,000 mbar and projected depth between
+        0 and 11,250 m, inclusive.
         Earthquake-source ``ev*`` fields are not populated.
         Missing pressure is allowed only for source data_quality D, leaving
         station depth undefined. Write with ObsPy's ``Trace.write`` or ``Stream.write``.
+    mbar_per_meter : float, optional
+        Finite positive pressure change in mbar per metre for the SAC depth
+        projection. The default is 100.0. With ``create_sac_header=True``,
+        ``stdp`` is ``measured_pressure / mbar_per_meter`` in metres positive downward.
 
     Returns
     -------
@@ -81,7 +84,7 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
     ------
     TypeError
         Unsupported waveform type, ``tables`` argument or table element,
-        or non-boolean option.
+        non-boolean flag, or nonnumeric ``mbar_per_meter``.
     ValueError
         Inputs, provenance, or destinations are invalid, matching is absent or
         ambiguous, source coverage is incomplete, or a projection is invalid.
@@ -102,4 +105,4 @@ def associate(waveforms, tables, *, time_tolerance=0.001, allow_first_segment=Fa
 
     return _associate(waveforms, tables, time_tolerance=time_tolerance,
                       allow_first_segment=allow_first_segment,
-                      create_sac_header=create_sac_header)
+                      create_sac_header=create_sac_header, mbar_per_meter=mbar_per_meter)
