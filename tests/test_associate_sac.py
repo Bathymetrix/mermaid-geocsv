@@ -21,7 +21,7 @@ EXAMPLES = json.loads((FIXTURES / "manifest.json").read_text())["examples"]
 
 @pytest.fixture(scope="module")
 def producer_tables():
-    return geocsv.read(ROOT / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
+    return geocsv.read(ROOT / "data/fixtures/schema-1.0.0-rc4/P0006.csv")
 
 
 def event(producer_tables):

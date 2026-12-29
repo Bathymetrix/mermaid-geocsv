@@ -13,17 +13,17 @@ import pandas as pd
 import pytest
 from mermaid import geocsv
 
-FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc3/example.csv'
+FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc4/example.csv'
 ROOT = Path(__file__).parents[1]
-PRODUCER_FIXTURES = ROOT / "data/fixtures/schema-1.0.0-rc3"
+PRODUCER_FIXTURES = ROOT / "data/fixtures/schema-1.0.0-rc4"
 
 
 def payload(edit_records=None, headers=None):
     lines = FIXTURE.read_text().splitlines(keepends=True)
-    boundary = next(i for i, line in enumerate(lines) if line.startswith('type,'))
+    boundary = next(i for i, line in enumerate(lines) if line.startswith('record_type,'))
     if headers is not None:
         lines[:boundary] = headers(lines[:boundary])
-        boundary = next(i for i, line in enumerate(lines) if line.startswith('type,'))
+        boundary = next(i for i, line in enumerate(lines) if line.startswith('record_type,'))
     if edit_records is not None:
         records = list(csv.reader(lines[boundary:]))
         edit_records(records)
@@ -38,6 +38,11 @@ def test_complete_example_types_order_and_provenance(tmp_path):
     source.write_bytes(payload())
     table, = geocsv.read(source)
     assert table.shape == (8, 21)
+    assert table.columns[0] == 'record_type'
+    assert table.record_type.dtype == 'string'
+    assert table.record_type.tolist() == [
+        'gps', 'pressure', 'downcrossing', 'waveform', 'upcrossing', 'gps', 'gps', 'waveform',
+    ]
     assert table.index.equals(pd.RangeIndex(8, name='source_index'))
     assert str(table.measured_time.dtype) == 'datetime64[ns, UTC]'
     assert table.sample_count.dtype == 'Int64'
@@ -49,8 +54,9 @@ def test_complete_example_types_order_and_provenance(tmp_path):
     assert table.time_correction_applied.loc[7] == 1.5
     metadata = table.attrs['geocsv']
     assert metadata.source_path == source.resolve()
-    assert metadata.schema_version == '1.0.0-rc3'
+    assert metadata.schema_version == '1.0.0-rc4'
     assert metadata.created == '2026-10-29T00:00:00.123456Z'
+    assert metadata.field_types['record_type'] == 'string'
     assert metadata.field_units['measured_pressure'] == 'mbar'
     assert dict(metadata.datetime_resolution_ns['measured_time']) == dict.fromkeys([0, 1, 5, 6], 1000)
     assert dict(metadata.datetime_resolution_ns['derived_time']) == dict.fromkeys([2, 3, 4, 7], 1000)
@@ -122,7 +128,7 @@ def test_mixed_file_identity_rejected(field):
         geocsv.read(payload(edit_records=lambda records: records[1].__setitem__(field, 'other')))
 
 
-@pytest.mark.parametrize('mutation', [lambda b: b + b'\n', lambda b: b + b'#comment\n', lambda b: b + b'#dataset: GeoCSV\n', lambda b: b[:-1], lambda b: b.replace(b'waveform,', b'unknown,'), lambda b: b.replace(b'type,measured_time', b'type,start_time'), lambda b: b.replace(b',seconds,seconds,unitless\n', b',seconds,meters,unitless\n')])
+@pytest.mark.parametrize('mutation', [lambda b: b + b'\n', lambda b: b + b'#comment\n', lambda b: b + b'#dataset: GeoCSV\n', lambda b: b[:-1], lambda b: b.replace(b'waveform,', b'unknown,'), lambda b: b.replace(b'record_type,measured_time', b'record_type,start_time'), lambda b: b.replace(b',seconds,seconds,unitless\n', b',seconds,meters,unitless\n')])
 def test_invalid_structure(mutation):
     with pytest.raises(geocsv.GeoCSVError):
         geocsv.read(mutation(payload()))
@@ -167,12 +173,17 @@ def test_valid_gregorian_epochs_outside_nanosecond_storage_range(year):
     assert table.measured_time.iloc[0].microsecond == 123456
 
 
-@pytest.mark.parametrize('declaration', [b'unknown schema', b'MERMAID GeoCSV v1.0.0-rc2'])
+@pytest.mark.parametrize('declaration', [b'unknown schema', b'MERMAID GeoCSV v1.0.0-rc3'])
 def test_unsupported_schema_declaration_rejected(declaration):
     with pytest.raises(geocsv.GeoCSVError, match='line 2: unsupported schema') as exc:
-        geocsv.read(payload().replace(b'MERMAID GeoCSV v1.0.0-rc3', declaration))
+        geocsv.read(payload().replace(b'MERMAID GeoCSV v1.0.0-rc4', declaration))
     assert declaration.decode() in str(exc.value)
-    assert 'Expected MERMAID GeoCSV v1.0.0-rc3' in str(exc.value)
+    assert 'Expected MERMAID GeoCSV v1.0.0-rc4' in str(exc.value)
+
+
+def test_rc4_requires_record_type_header():
+    with pytest.raises(geocsv.GeoCSVError, match='column header differs'):
+        geocsv.read(payload().replace(b'\nrecord_type,', b'\ntype,', 1))
 
 
 def test_header_padding_is_normalized_without_trimming_data_or_raw_comments():
@@ -198,6 +209,17 @@ def test_field_list_padding_and_unquoted_delimiter():
         geocsv.read(content.replace(b'# lineterminator: \\n', b"# lineterminator: '\\n'"))
 
 
+def test_rc4_fixtures_preserve_archived_records():
+    manifest = json.loads((PRODUCER_FIXTURES / "manifest.json").read_text())
+    source_manifest = PRODUCER_FIXTURES / manifest["source_manifest"]
+    for entry in [*manifest["files"], manifest["measurement_example"]]:
+        archived = (source_manifest.parent / entry["path"]).read_bytes()
+        assert hashlib.sha256(archived).hexdigest() == entry["source_subset_sha256"]
+        expected = archived.replace(b"v1.0.0-rc3\n", b"v1.0.0-rc4\n", 1)
+        expected = expected.replace(b"\ntype,", b"\nrecord_type,", 1)
+        assert (PRODUCER_FIXTURES / entry["path"]).read_bytes() == expected
+
+
 def test_read_producer_fixtures_preserves_provenance_and_dtypes():
     manifest = json.loads((PRODUCER_FIXTURES / "manifest.json").read_text())
     for entry in manifest["files"]:
@@ -207,7 +229,7 @@ def test_read_producer_fixtures_preserves_provenance_and_dtypes():
         assert hashlib.sha256(content).hexdigest() == entry["sha256"]
         table, = geocsv.read(path)
         metadata = table.attrs["geocsv"]
-        assert metadata.schema_version == "1.0.0-rc3"
+        assert metadata.schema_version == "1.0.0-rc4"
         assert metadata.created == manifest["created"]
         assert table.index.equals(pd.RangeIndex(len(table), name="source_index"))
         for name in ("measured_time", "derived_time"):
@@ -219,18 +241,18 @@ def test_read_producer_fixtures_preserves_provenance_and_dtypes():
         assert str(table["measured_vdop"].dtype) == "Float64"
         assert str(table["source_filename"].dtype) == "string"
         assert metadata.field_units["estimated_pressure"] == "mbar"
-        waveforms = table.loc[table["type"].eq("waveform")]
+        waveforms = table.loc[table["record_type"].eq("waveform")]
         assert "00" in set(waveforms.location)
         assert waveforms.measured_time.isna().all()
         assert waveforms.time_correction_applied.notna().all()
     table, = geocsv.read(PRODUCER_FIXTURES / "P0006.csv")
-    assert set(table["type"]) == {"gps", "pressure", "downcrossing", "upcrossing", "waveform"}
-    assert table.loc[table["type"].eq("pressure"), "estimated_latitude"].notna().any()
-    log_fixes = table.loc[table["type"].eq("gps") & table.source_filename.str.endswith(".LOG")]
+    assert set(table["record_type"]) == {"gps", "pressure", "downcrossing", "upcrossing", "waveform"}
+    assert table.loc[table["record_type"].eq("pressure"), "estimated_latitude"].notna().any()
+    log_fixes = table.loc[table["record_type"].eq("gps") & table.source_filename.str.endswith(".LOG")]
     assert log_fixes.measured_hdop.notna().any()
     assert log_fixes.measured_vdop.notna().any()
     assert log_fixes.clock_offset.isna().all()
-    mer_fixes = table.loc[table["type"].eq("gps") & table.source_filename.str.endswith(".MER")]
+    mer_fixes = table.loc[table["record_type"].eq("gps") & table.source_filename.str.endswith(".MER")]
     assert mer_fixes.clock_offset.notna().any()
     assert mer_fixes[["measured_hdop", "measured_vdop"]].isna().all().all()
 
@@ -272,7 +294,7 @@ def test_read_rejects_inapplicable_or_invalid_fields(kind, changes, message):
     lines = (PRODUCER_FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)
     header = next(i for i, line in enumerate(lines) if not line.startswith("#"))
     fields = next(csv.reader([lines[header]]))
-    record = next(item for item in csv.DictReader(lines[header:]) if item["type"] == kind)
+    record = next(item for item in csv.DictReader(lines[header:]) if item["record_type"] == kind)
     record.update(changes)
     contents = io.StringIO(newline="")
     contents.writelines(lines[:header + 1])
@@ -285,7 +307,7 @@ def test_complete_specification_example_matches_fixture():
     example = re.findall(r'```csv\n(.*?)```', (ROOT / 'reference/format-spec.md').read_text(), re.S)[-1]
     assert example.encode() == FIXTURE.read_bytes()
     table, = geocsv.read(example.encode())
-    assert set(table['type']) == {'gps', 'pressure', 'downcrossing', 'upcrossing', 'waveform'}
+    assert set(table['record_type']) == {'gps', 'pressure', 'downcrossing', 'upcrossing', 'waveform'}
 
 
 def test_six_digit_timestamp_resolution_and_metadata_immutability():

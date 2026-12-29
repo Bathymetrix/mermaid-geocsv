@@ -14,9 +14,9 @@ source .venv/bin/activate
 python -m pip install .
 ```
 
-The examples require mermaid-geocsv 0.31.0 or newer for rc3 payloads.
-Internet access is required. Tests replay small, exact snapshot prefixes
-through a local HTTP server; live downloads contain complete instrument histories.
+The examples require mermaid-geocsv 0.35.0 or newer. Run the live examples
+after the public testing collection selects an rc4 snapshot. Tests serve
+local rc4 fixtures over HTTP. Live downloads contain complete instrument histories.
 See [installation and notebook setup](../docs/installation.md).
 
 ## 1. Download one instrument from latest

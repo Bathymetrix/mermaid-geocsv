@@ -2,7 +2,7 @@
 
 Read the included P0006 data and make two plots with pandas and Matplotlib.
 These examples run offline and perform analysis after parsing. The
-[rc3 subset](../data/fixtures/schema-1.0.0-rc3/README.md) contains the
+[rc4 subset](../data/fixtures/schema-1.0.0-rc4/README.md) contains the
 first 300 CSV data records of the producer export.
 
 Companions: [Markdown](06_plotting.md) · [Notebook](06_plotting.ipynb).
@@ -30,7 +30,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-table = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")[0]
+table = geocsv.read(root / "data/fixtures/schema-1.0.0-rc4/P0006.csv")[0]
 ```
 
 ## 2. Plot pressure measurements
@@ -40,7 +40,7 @@ Select `pressure` rows in the included prefix from June 27 through July 10,
 
 ```python
 pressure = table.loc[
-    table["type"].eq("pressure")
+    table["record_type"].eq("pressure")
     & table["measured_time"].ge("2018-06-27")
     & table["measured_time"].lt("2018-07-11")
 ].dropna(subset=["measured_pressure"]).sort_values("measured_time")
@@ -60,7 +60,7 @@ Plot the latitude of the surface fixes from the `gps` rows in the included prefi
 
 ```python
 gps = table.loc[
-    table["type"].eq("gps")
+    table["record_type"].eq("gps")
 ].dropna(subset=["measured_latitude"]).sort_values("measured_time")
 
 fig, ax = plt.subplots(figsize=(9, 3))

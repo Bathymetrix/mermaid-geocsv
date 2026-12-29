@@ -12,7 +12,7 @@ from ._read import GeoCSVComment, GeoCSVError, GeoCSVMetadata, read
 __author__ = "Joel D. Simon <jdsimon@bathymetrix.com>"
 __license__ = "MIT"
 __copyright__ = "© 2026 Bathymetrix, LLC"
-__version__ = "0.34.0"
+__version__ = "0.35.0"
 
 __all__ = [
     "__version__",
@@ -79,7 +79,7 @@ def associate(waveforms, tables, *, time_tolerance_seconds=0.001, allow_clipped_
     None
         Each trace receives fresh ``stats.geocsv`` and ``stats.coordinates``
         containers, plus ``stats.sac`` when requested. Samples and native waveform
-        headers are preserved. In rc3, coordinate elevation is absent and SAC
+        headers are preserved. In rc4, coordinate elevation is absent and SAC
         stel is undefined.
 
     Raises

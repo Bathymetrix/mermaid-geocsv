@@ -16,10 +16,11 @@ Defined SAC station depth ranges from 0 to 11,250 m positive downward.
 Earthquake-source metadata and `ev*` header
 projections are outside this package's scope.
 
-The reader uses the [MERMAID GeoCSV 1.0.0-rc3 schema](reference/format-spec.md).
-It returns typed pandas tables with 21 columns, separate measured and derived
-values, and source order and provenance. Two literal location spaces represent
-a known blank code. GPS fixes retain available clock offsets (MER) or HDOP and
+The reader uses the [MERMAID GeoCSV 1.0.0-rc4 schema](reference/format-spec.md).
+It returns typed pandas tables with 21 columns, starting with `record_type`,
+and preserves separate measured and derived values, source order, and provenance.
+Two literal location spaces represent a known blank code.
+GPS fixes retain available clock offsets (MER) or HDOP and
 VDOP (LOG). Signed gauge pressure readings are preserved. The `gps`,
 `pressure`, and `waveform` rows retain their original source filenames.
 
@@ -55,7 +56,7 @@ from mermaid import geocsv
 
 from pathlib import Path
 
-path = Path("data/fixtures/schema-1.0.0-rc3/P0006.csv")
+path = Path("data/fixtures/schema-1.0.0-rc4/P0006.csv")
 tables = geocsv.read(path)
 print(tables[0].head())
 ```
@@ -88,7 +89,8 @@ an example of project metadata, not a package-managed sidecar contract.
 The numeric prefixes give the recommended execution order. Each tutorial is a
 short, standalone walkthrough with matching Markdown and notebook versions;
 no tutorial depends on another tutorial's state. Local examples use included
-fixtures; fetch downloads from the public testing collection. EarthScope downloads three P0006 detections,
+fixtures. The live fetch example requires an rc4 snapshot in the public testing
+collection. EarthScope downloads three P0006 detections,
 associates their metadata, and compares SAC exports with independent fixtures.
 
 | Operation | Purpose | Guide | Notebook |
@@ -106,7 +108,7 @@ HTTPS, requires the exact manifest filename `{instrument_id}.csv`, and reuses
 verified local copies.
 `geocsv.read` verifies the exact bytes it parses from disk or memory fetch
 results and requires the parsed station to match the manifest instrument ID.
-Unit tests serve rc3 fixtures over local HTTP and replay saved EarthScope
+Unit tests serve rc4 fixtures over local HTTP and replay saved EarthScope
 responses.
 See the [hosting runbook](https://github.com/Bathymetrix/bathymetrix-site/blob/master/docs/geocsv-hosting.md).
 

@@ -1,7 +1,7 @@
 # Read GeoCSV into pandas tables
 
 `geocsv.read` returns one typed pandas DataFrame per MERMAID GeoCSV file.
-This example uses the [P0006 rc3 subset](../data/fixtures/schema-1.0.0-rc3/README.md).
+This example uses the [P0006 rc4 subset](../data/fixtures/schema-1.0.0-rc4/README.md).
 
 Companions: [Markdown](02_read.md) · [Notebook](02_read.ipynb).
 
@@ -30,7 +30,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-path = root / "data/fixtures/schema-1.0.0-rc3/P0006.csv"
+path = root / "data/fixtures/schema-1.0.0-rc4/P0006.csv"
 tables = geocsv.read(path)
 table = tables[0]  # A list is returned even for a single dataset.
 table.head()
@@ -50,7 +50,7 @@ and LOG fixes retain available HDOP and VDOP. The source filename identifies
 the MER or LOG file from which each fix was read.
 
 ```python
-gps = table.loc[table["type"].eq("gps")]
+gps = table.loc[table["record_type"].eq("gps")]
 gps[["measured_time", "measured_latitude", "measured_longitude",
      "measured_hdop", "measured_vdop", "clock_offset", "source_filename"]].head()
 ```

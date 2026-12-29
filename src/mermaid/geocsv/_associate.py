@@ -366,9 +366,9 @@ def _index_waveform_rows(indexed_tables, traces, tolerance_ns):
             raise TypeError(f"tables[{dataset_index}] must be a pandas DataFrame from geocsv.read, "
                             f"got {type(table).__name__}")
         metadata = table.attrs.get("geocsv")
-        if "type" not in table:
+        if "record_type" not in table:
             continue
-        event_table = table.loc[table["type"].eq("waveform")]
+        event_table = table.loc[table["record_type"].eq("waveform")]
         if event_table.empty:
             continue
         _validate_waveform_dataset(dataset_index, table, event_table, metadata)

@@ -32,7 +32,7 @@ if root.name in {"docs", "tutorials"}:
 
 example_dir = root / "data/fixtures/P0006/waveforms"
 waveform_path = example_dir / "20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed"
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0006.csv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc4/P0006.csv")
 trace = read_waveforms(str(waveform_path))[0]
 geocsv.associate(trace, tables)
 ```
@@ -42,7 +42,7 @@ It preserves the waveform samples and native headers. Inspect the attached
 the matched metadata and station coordinates:
 
 ```python
-print(trace.stats.geocsv.type)
+print(trace.stats.geocsv.record_type)
 print(trace.stats.coordinates)
 print(trace.stats.geocsv.association.type)  # single_segment
 ```
@@ -60,7 +60,7 @@ metadata to any trace.
 
 These small GeoCSV subsets are demonstration fixtures. Use complete histories
 for research; omitted rows could affect uniqueness. See the
-[rc3 subset provenance](../data/fixtures/schema-1.0.0-rc3/README.md)
+[rc4 subset provenance](../data/fixtures/schema-1.0.0-rc4/README.md)
 and [original waveform provenance](../data/fixtures/P0006/waveforms/README.md).
 
 ## 2. Associate a Stream
@@ -108,7 +108,7 @@ the sample placement and source provenance.
 combined_dir = root / "tests/fixtures/association/P0045_20220115"
 combined = read_waveforms(str(combined_dir / "*.mseed"))
 combined.merge(method=1, interpolation_samples=0, misalignment_threshold=0)
-combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc3/P0045.csv")
+combined_tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc4/P0045.csv")
 geocsv.associate(combined, combined_tables, allow_clipped_or_combined=True)
 report = combined[0].stats.geocsv.association
 print(report.type)  # anchor_segment

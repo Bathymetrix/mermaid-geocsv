@@ -1,7 +1,7 @@
 # read
 
 `geocsv.read(source, *, output_timezone=None)` parses
-[MERMAID GeoCSV 1.0.0-rc3](../reference/format-spec.md) and returns a list of
+[MERMAID GeoCSV 1.0.0-rc4](../reference/format-spec.md) and returns a list of
 pandas DataFrames, one table per file in input order. A single file still
 returns a list.
 
@@ -17,14 +17,15 @@ no download provenance. Pass bare paths or bytes individually.
 ```python
 from mermaid import geocsv
 
-table, = geocsv.read("data/fixtures/schema-1.0.0-rc3/P0006.csv")
-waveform_table = table.loc[table["type"].eq("waveform")]
+table, = geocsv.read("data/fixtures/schema-1.0.0-rc4/P0006.csv")
+waveform_table = table.loc[table["record_type"].eq("waveform")]
 ```
 
 ## Tables and GeoCSV rows
 
-Column labels and row order follow the source. The zero-based
-`RangeIndex` is named `source_index` and indexes CSV data records. A quoted
+Column labels and row order follow the source. Each CSV data record becomes
+one row, and the first column, `record_type`, identifies what it represents.
+The zero-based `RangeIndex` is named `source_index` and indexes CSV data records. A quoted
 field can span multiple physical lines. The `measured_time` and
 `derived_time` columns retain repeated timestamps. Input timestamps require
 six fractional digits and a UTC `Z` suffix. `output_timezone` converts the

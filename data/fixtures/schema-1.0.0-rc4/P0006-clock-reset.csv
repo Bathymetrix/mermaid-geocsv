@@ -1,0 +1,24 @@
+# dataset: GeoCSV 2.0
+# schema: MERMAID GeoCSV v1.0.0-rc4
+# created: 2026-12-22T16:35:42.347000Z
+# instrument: 452.020-P-06
+# description: Mobile Earthquake Recorder in Marine Areas by Independent Divers (MERMAID) hydrophone metadata (http://earthscopeoceans.org)
+# producer: automaid v4.12.0 (https://github.com/earthscopeoceans/automaid, doi: 10.5281/zenodo.5057096) creates GeoCSVs from MERMAID data
+# publisher: mermaid-publisher (https://github.com/bathymetrix/mermaid-publisher) validates and publishes immutable GeoCSV snapshots
+# hoster: bathymetrix (https://bathymetrix.com) provides read-only GeoCSV snapshot web hosting
+# consumer: mermaid-geocsv (https://github.com/bathymetrix/mermaid-geocsv) fetches, parses, and associates GeoCSV snapshots with ObsPy objects
+# lineterminator: \n
+# delimiter: ,
+# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds,unitless
+# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,integer,float,float,string
+record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
+pressure,2019-05-07T02:01:09.000000Z,,MH,P0006,,,,,,,,,,18630,,,,,,06_5CC8F282.LOG
+pressure,2019-05-07T02:12:12.000000Z,,MH,P0006,,,,,,,,,,13030,,,,,,06_5CC8F282.LOG
+pressure,2019-05-07T02:24:21.000000Z,,MH,P0006,,,,,,,,,,7680,,,,,,06_5CC8F282.LOG
+pressure,2019-05-07T02:39:28.000000Z,,MH,P0006,,,,,,,,,,2610,,,,,,06_5CC8F282.LOG
+gps,2019-05-07T02:54:46.000000Z,,MH,P0006,,,,-14.933850,179.132033,,,,,,,,,-1555980026.031464,,06_5CD0F390.MER
+gps,2019-05-07T02:54:57.000000Z,,MH,P0006,,,,-14.933833,179.132017,0.530000,0.920000,,,,,,,,,06_5CC8F282.LOG
+gps,2019-05-07T02:57:01.000000Z,,MH,P0006,,,,-14.933617,179.131850,,,,,,,,,-0.000000,,06_5CD50D95.MER
+gps,2019-05-07T02:57:12.000000Z,,MH,P0006,,,,-14.933600,179.131833,0.510000,0.910000,,,,,,,,,06_5CD0F3D3.LOG
+gps,2019-05-07T03:07:23.000000Z,,MH,P0006,,,,-14.932550,179.130983,,,,,,,,,-0.000123,,06_5CD50D95.MER
+gps,2019-05-07T03:07:34.000000Z,,MH,P0006,,,,-14.932533,179.130967,0.520000,0.940000,,,,,,,,,06_5CD0F3D3.LOG

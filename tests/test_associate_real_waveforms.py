@@ -17,7 +17,7 @@ from mermaid import geocsv
 
 FIXTURE = Path(__file__).parent / "fixtures/association/P0006_20180713_earthscope"
 MANIFEST = json.loads((FIXTURE / "manifest.json").read_text())
-PRODUCER_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc3"
+PRODUCER_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc4"
 
 
 @pytest.mark.parametrize("allow_clipped_or_combined", [False, True], ids=["strict", "anchor"])
@@ -190,7 +190,7 @@ def test_associate_preserves_literal_location_codes_from_parsed_payload(source_c
     lines = (PRODUCER_FIXTURES / "P0006.csv").read_text().splitlines(keepends=True)
     header = next(i for i, line in enumerate(lines) if not line.startswith("#"))
     fields = next(csv.reader([lines[header]]))
-    record = next(item for item in csv.DictReader(lines[header:]) if item["type"] == "waveform")
+    record = next(item for item in csv.DictReader(lines[header:]) if item["record_type"] == "waveform")
     record.update(location=source_code, channel="MDH", sample_rate="2.5", sample_count="4")
     contents = io.StringIO(newline="")
     contents.writelines(lines[:header + 1])
@@ -203,7 +203,7 @@ def test_associate_preserves_literal_location_codes_from_parsed_payload(source_c
     })
     geocsv.associate(trace, tables, create_sac_header=True)
     assert trace.stats.geocsv.location == source_code
-    assert trace.stats.geocsv.type == "waveform"
+    assert trace.stats.geocsv.record_type == "waveform"
     assert trace.stats.geocsv.source_index == 0
     assert trace.stats.geocsv.source_filename == record["source_filename"]
     assert pd.isna(trace.stats.geocsv.measured_hdop)

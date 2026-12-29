@@ -1,5 +1,5 @@
 # dataset: GeoCSV 2.0
-# schema: MERMAID GeoCSV v1.0.0-rc3
+# schema: MERMAID GeoCSV v1.0.0-rc4
 # created: 2026-10-29T00:00:00.123456Z
 # description: Synthetic schema example; not an observed instrument history
 # producer: Synthetic test data
@@ -7,7 +7,7 @@
 # delimiter: ,
 # field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds,unitless
 # field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,integer,float,float,string
-type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
+record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
 gps,2025-01-01T00:00:00.123456Z,,MH,SYN01,,,,10,20,,,,,,,,,,,synthetic_0.LOG
 waveform,,2025-01-01T00:00:00.123456Z,MH,SYN01,00,BDH,Q,,,,,10,20,10000,,20,4,,0,synthetic_1.MER
 waveform,,2025-01-01T00:00:01.120000Z,MH,SYN01,00,BDH,D,,,,,-10,-20,10000,,20,4,,0,synthetic_2.MER

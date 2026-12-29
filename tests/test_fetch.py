@@ -21,7 +21,7 @@ from mermaid import geocsv
 from mermaid.geocsv import _fetch
 
 
-REAL_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc3"
+REAL_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc4"
 
 
 def update_manifest(collection):

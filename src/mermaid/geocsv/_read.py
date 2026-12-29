@@ -126,9 +126,9 @@ class GeoCSVError(ValueError):
     """Error raised for invalid or unsupported GeoCSV content."""
 
 
-_SCHEMA_VERSION = "1.0.0-rc3"
+_SCHEMA_VERSION = "1.0.0-rc4"
 _COLUMNS = (
-    "type", "measured_time", "derived_time", "network", "station", "location",
+    "record_type", "measured_time", "derived_time", "network", "station", "location",
     "channel", "data_quality", "measured_latitude", "measured_longitude",
     "measured_hdop", "measured_vdop", "estimated_latitude", "estimated_longitude", "measured_pressure",
     "estimated_pressure", "sample_rate", "sample_count", "clock_offset",
@@ -174,7 +174,7 @@ def read(
     | tuple[GeoCSVFetchResult, ...],
     *, output_timezone: str | tzinfo | None = None,
 ) -> list[pd.DataFrame]:
-    """Read MERMAID GeoCSV 1.0.0-rc3 into typed tables.
+    """Read MERMAID GeoCSV 1.0.0-rc4 into typed tables.
 
     Parameters
     ----------
@@ -354,7 +354,7 @@ def _convert_value(value: str, field_type: str, field_name: str) -> object:
 
 def _validate_record(record, line_number):
     """Validate the producer's measured and derived field groups."""
-    common = {"type", "network", "station"}
+    common = {"record_type", "network", "station"}
 
     def require(fields):
         for name in sorted(fields):
@@ -362,7 +362,7 @@ def _validate_record(record, line_number):
                 raise GeoCSVError(f"line {line_number}: missing required {name}")
 
     require(common)
-    kind = record["type"]
+    kind = record["record_type"]
     if kind not in _REQUIRED:
         raise GeoCSVError(f"line {line_number}: unsupported row type {kind!r}")
     required = _REQUIRED[kind]
