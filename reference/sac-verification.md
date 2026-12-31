@@ -46,7 +46,7 @@ references can contain instrument, orientation, trigger, or calibration fields
 without a GeoCSV mapping. Compare absolute sample times rather than requiring
 the same split between reference-time fields and `b`.
 
-See [fixture provenance](../data/fixtures/schema-1.0.0-rc4/README.md) for sampled
+See [fixture provenance](../data/fixtures/schema-1.0.0-rc5/README.md) for sampled
 product coverage and [open questions](../notes/open-questions.md#deferred-workflows-and-mappings)
 for deferred mappings. The read-only source reference is ObsPy commit
 `50033e1daf95233cd4f30e95a49c37fd50be2ccd`, especially

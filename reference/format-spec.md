@@ -1,11 +1,11 @@
 # MERMAID GeoCSV schema
 
-## 1.0.0-rc4 payload
+## 1.0.0-rc5 payload
 
-MERMAID GeoCSV 1.0.0-rc4 is a profile of the [GeoCSV 2.0 container](GeoCSV_v2.0.4.pdf).
-Automaid v4.13.0 writes rc4. The first column is `record_type`, replacing
-the rc3 name `type`. The reader requires the rc4 schema declaration and
-column header. Schema revisions and software versions are independent.
+MERMAID GeoCSV 1.0.0-rc5 is a profile of the [GeoCSV 2.0 container](GeoCSV_v2.0.4.pdf).
+Automaid v4.14.0 writes the 20-column rc5 layout. The reader requires the
+rc5 schema declaration and column header. Schema revisions and software
+versions are independent.
 
 ## File and header
 
@@ -16,7 +16,7 @@ recordless files from snapshots.
 
 The writer emits comma-delimited CSV with LF line endings. The reader accepts
 LF and CRLF and requires a terminator on the final physical line. Blank records
-are invalid. Each CSV data record has exactly 21 fields, including trailing
+are invalid. Each CSV data record has exactly 20 fields, including trailing
 empty cells.
 
 Enclose fields containing a comma, double quote or line break in double quotes.
@@ -31,7 +31,7 @@ declaration occurs exactly once.
 | Declaration | Required value |
 | --- | --- |
 | `dataset` | `GeoCSV 2.0` |
-| `schema` | `MERMAID GeoCSV v1.0.0-rc4` |
+| `schema` | `MERMAID GeoCSV v1.0.0-rc5` |
 | `created` | File creation time in the six-digit UTC spelling below |
 | `delimiter` | Literal unquoted comma |
 | `lineterminator` | Literal unquoted backslash and letter n, `\n` |
@@ -58,9 +58,9 @@ Column names, case and order are exact. The declarations and header are
 shown in their canonical CSV spelling.
 
 ```text
-# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds,unitless
-# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,integer,float,float,string
-record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
+# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,seconds,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds
+# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,float,integer,float
+record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_clock_error,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,time_correction_applied
 ```
 
 | Column | Type | Unit | Meaning and domain when populated |
@@ -73,6 +73,7 @@ record_type,measured_time,derived_time,network,station,location,channel,data_qua
 | `location` | string | unitless | Source waveform location code, including two ASCII spaces for known blank |
 | `channel` | string | unitless | Source waveform channel code |
 | `data_quality` | string | unitless | Original waveform quality, `Q` for DET or `D` for REQ |
+| `measured_clock_error` | float | seconds | Signed acquisition-board time minus GPS time at a MER GPS fix |
 | `measured_latitude` | float | degrees_north | GPS fix latitude, within [−90, 90] |
 | `measured_longitude` | float | degrees_east | GPS fix longitude, within [−180, 180] |
 | `measured_hdop` | float | unitless | Horizontal dilution of precision from a LOG GPS fix |
@@ -83,9 +84,7 @@ record_type,measured_time,derived_time,network,station,location,channel,data_qua
 | `estimated_pressure` | float | mbar | Nonnegative pressure proxy for the configured crossing boundary |
 | `sample_rate` | float | hertz | Original waveform sample rate, strictly positive |
 | `sample_count` | integer | unitless | Original waveform sample count, from 1 through 2⁶³ − 1 |
-| `clock_offset` | float | seconds | Signed acquisition-board time minus GPS time at a MER GPS fix |
 | `time_correction_applied` | float | seconds | Signed correction already added to the original waveform start |
-| `source_filename` | string | unitless | Original MER or LOG basename with its extension |
 
 Numeric fields use base-ten syntax with an optional sign. Floats may include a
 decimal point and exponent. Conversion is to finite binary64, with rejection
@@ -96,8 +95,10 @@ cells have no surrounding whitespace or unit suffixes.
 ## Field applicability by record type
 
 **R** means required, **O** means optional, and **—** means the cell must be
-empty. Both crossing types have the same field requirements. GPS source kind
-is determined by the extension of `source_filename`.
+empty. Both crossing types have the same field requirements. The producer
+determines GPS source kind from the original files. The reader rejects a
+GPS row with a clock error and either dilution-of-precision field populated.
+A GPS row may leave all three fields empty.
 
 | Field | GPS (MER) | GPS (LOG) | Pressure | Crossings | Waveform |
 | --- | --- | --- | --- | --- | --- |
@@ -105,20 +106,14 @@ is determined by the extension of `source_filename`.
 | `measured_time` | R | R | R | — | — |
 | `derived_time` | — | — | — | R | R |
 | `location`, `channel`, `data_quality` | — | — | — | — | R |
+| `measured_clock_error` | O | — | — | — | — |
 | `measured_latitude`, `measured_longitude` | R | R | — | — | — |
 | `measured_hdop`, `measured_vdop` | — | O each | — | — | — |
 | `estimated_latitude`, `estimated_longitude` | — | — | O as a pair | R | R |
 | `measured_pressure` | — | — | R | — | R for `Q`, O for `D` |
 | `estimated_pressure` | — | — | — | R | — |
 | `sample_rate`, `sample_count` | — | — | — | — | R |
-| `clock_offset` | O | — | — | — | — |
 | `time_correction_applied` | — | — | — | — | R |
-| `source_filename` | R (`.MER`) | R (`.LOG`) | R (`.LOG`) | — | R (`.MER`) |
-
-Source filename extensions are case-sensitive. A required filename has a
-nonempty stem and contains neither a slash nor a backslash. A GPS row names
-the file containing its fix, a pressure row names the LOG that reported the
-observation, and a waveform row names the MER containing the event binary.
 
 ## Missing values and identity
 
@@ -147,9 +142,9 @@ microsecond with ties to even and carries into the next second when needed.
 The six digits specify notation. Clock accuracy depends on the source.
 
 GPS and pressure rows keep their measured epochs. At a MER GPS
-synchronization, a positive `clock_offset` means the acquisition board is
+synchronization, a positive `measured_clock_error` means the acquisition board is
 ahead of GPS. Large negative values can record resets to Unix time zero
-(1970). LOG GPS rows report their own fixes and leave `clock_offset` empty.
+(1970). LOG GPS rows report their own fixes and leave `measured_clock_error` empty.
 
 A waveform's `derived_time` already includes its signed
 `time_correction_applied`. A positive correction moves the start later.
@@ -200,23 +195,23 @@ the schema and do not describe an observed instrument history.
 
 ```csv
 # dataset: GeoCSV 2.0
-# schema: MERMAID GeoCSV v1.0.0-rc4
+# schema: MERMAID GeoCSV v1.0.0-rc5
 # created: 2026-10-29T00:00:00.123456Z
 # description: Synthetic schema example; not an observed instrument history
 # producer: Synthetic test data
 # lineterminator: \n
 # delimiter: ,
-# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds,unitless
-# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,integer,float,float,string
-record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied,source_filename
-gps,2026-01-01T12:00:00.000000Z,,MH,PTEST,,,,-20.123456,-150.654321,,,,,,,,,2.000000,,synthetic_0.MER
-pressure,2026-01-01T12:00:01.000000Z,,MH,PTEST,,,,,,,,,,1013,,,,,,synthetic_1.LOG
-downcrossing,,2026-01-01T12:10:00.000000Z,MH,PTEST,,,,,,,,-20.123500,-150.654400,,5000,,,,,
-waveform,,2026-01-01T12:20:00.250000Z,MH,PTEST,  ,BDH,Q,,,,,-20.123600,-150.654500,123400,,20.000000,2000,,-0.750000,synthetic_3.MER
-upcrossing,,2026-01-01T13:00:00.000000Z,MH,PTEST,,,,,,,,-20.124000,-150.655000,,5000,,,,,
-gps,2026-01-01T13:10:00.000000Z,,MH,PTEST,,,,-20.124100,-150.655100,0.6,0.92,,,,,,,,,synthetic_5.LOG
-gps,2026-01-01T14:00:00.000000Z,,MH,PTEST,,,,-20.124200,-150.655200,,,,,,,,,-1.000000,,synthetic_6.MER
-waveform,,2026-01-01T14:20:01.500000Z,MH,PTEST,01,BDH,D,,,,,-20.124300,-150.655300,,,20.000000,2400,,1.500000,synthetic_7.MER
+# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,seconds,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds
+# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,float,integer,float
+record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_clock_error,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,time_correction_applied
+gps,2026-01-01T12:00:00.000000Z,,MH,PTEST,,,,2.000000,-20.123456,-150.654321,,,,,,,,,
+pressure,2026-01-01T12:00:01.000000Z,,MH,PTEST,,,,,,,,,,,1013,,,,
+downcrossing,,2026-01-01T12:10:00.000000Z,MH,PTEST,,,,,,,,,-20.123500,-150.654400,,5000,,,
+waveform,,2026-01-01T12:20:00.250000Z,MH,PTEST,  ,BDH,Q,,,,,,-20.123600,-150.654500,123400,,20.000000,2000,-0.750000
+upcrossing,,2026-01-01T13:00:00.000000Z,MH,PTEST,,,,,,,,,-20.124000,-150.655000,,5000,,,
+gps,2026-01-01T13:10:00.000000Z,,MH,PTEST,,,,,-20.124100,-150.655100,0.6,0.92,,,,,,,
+gps,2026-01-01T14:00:00.000000Z,,MH,PTEST,,,,-1.000000,-20.124200,-150.655200,,,,,,,,,
+waveform,,2026-01-01T14:20:01.500000Z,MH,PTEST,01,BDH,D,,,,,,-20.124300,-150.655300,,,20.000000,2400,1.500000
 ```
 
 The DET row retains two location spaces and a −0.750000 s correction.
@@ -230,7 +225,7 @@ leaves the offset empty.
 
 | Case | Reader result |
 | --- | --- |
-| Complete synthetic example | One table with eight rows and 21 columns, in source order |
+| Complete synthetic example | One table with eight rows and 20 columns, in source order |
 | Finite negative gauge reading on a `pressure` row | Preserve the reading |
 | Empty REQ pressure or MER GPS offset | Preserve the absence |
 | Explicit zero GPS offset or waveform time correction | Preserve the zero |
@@ -245,10 +240,11 @@ leaves the offset empty.
 | Short or long record, blank record, malformed quote or comment after the column header | Reject |
 | Empty or one-space waveform location | Reject |
 | Missing DET pressure, unpaired pressure-row coordinates or a populated inapplicable field | Reject |
+| GPS clock error together with HDOP or VDOP | Reject |
 | Nonfinite number, negative waveform pressure, nonpositive rate or count, or out-of-range coordinate | Reject |
 | Mixed networks or stations in one file | Reject |
 | Wrong timestamp precision, invalid date or missing or alternate UTC designator | Reject |
 
-The [rc4 fixture subsets](../data/fixtures/schema-1.0.0-rc4/README.md) contain
+The [rc5 fixture subsets](../data/fixtures/schema-1.0.0-rc5/README.md) contain
 representative measurement and waveform rows, including an observed
 acquisition-board reset, with mappings to the full source exports.

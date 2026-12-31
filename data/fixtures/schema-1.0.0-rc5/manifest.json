@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0-rc5",
+  "source_manifest": "../schema-1.0.0-rc4/manifest.json",
+  "created": "2026-12-22T16:35:42.347000Z",
+  "files": [
+    {
+      "station": "P0006",
+      "serial": "452.020-P-06",
+      "path": "P0006.csv",
+      "size_bytes": 28209,
+      "sha256": "58de1d2c916715e20bef408d42d11dbc63926c6f9cecd7f9dbcd186b5f1be91e",
+      "full_geocsv_sha256": "cc6a051f854898779b3770d407a536f60649fa40a85d3f202d0d69ea108f49f0",
+      "source_record_ranges": [
+        [
+          0,
+          300
+        ]
+      ],
+      "source_subset_sha256": "f7eb2a172ab675f49e0388d6402f587977f2906a889193d610bd585228e7d001"
+    },
+    {
+      "station": "P0045",
+      "serial": "452.020-P-0045",
+      "path": "P0045.csv",
+      "size_bytes": 2653,
+      "sha256": "e9499b169bc585fdefac4ef8119958892716bfcb87db401b93afea098922b2dc",
+      "full_geocsv_sha256": "6b9731e06c0561d536db39f944104fddbdb931669fd54d754f267a7ca8e36a16",
+      "source_record_ranges": [
+        [
+          101429,
+          101440
+        ]
+      ],
+      "source_subset_sha256": "a9b3ffda436f26fbd533895e92a2b2cd12ad3c3c561c3b87fc36fdc3226a79b6"
+    }
+  ],
+  "measurement_example": {
+    "station": "P0006",
+    "serial": "452.020-P-06",
+    "path": "P0006-clock-reset.csv",
+    "size_bytes": 2263,
+    "sha256": "a2e09b45f93895304e469e546a01e340cacb01289187ae43c6bbd4717e0cb8b4",
+    "full_geocsv_sha256": "cc6a051f854898779b3770d407a536f60649fa40a85d3f202d0d69ea108f49f0",
+    "source_record_ranges": [
+      [
+        5671,
+        5681
+      ]
+    ],
+    "source_subset_sha256": "9d525c11792df1ad1e8e091713e214f6aa9b08b1a7e5582c791d6676691c2924"
+  }
+}

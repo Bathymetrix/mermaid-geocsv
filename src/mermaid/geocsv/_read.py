@@ -126,39 +126,37 @@ class GeoCSVError(ValueError):
     """Error raised for invalid or unsupported GeoCSV content."""
 
 
-_SCHEMA_VERSION = "1.0.0-rc4"
+_SCHEMA_VERSION = "1.0.0-rc5"
 _COLUMNS = (
     "record_type", "measured_time", "derived_time", "network", "station", "location",
-    "channel", "data_quality", "measured_latitude", "measured_longitude",
+    "channel", "data_quality", "measured_clock_error", "measured_latitude", "measured_longitude",
     "measured_hdop", "measured_vdop", "estimated_latitude", "estimated_longitude", "measured_pressure",
-    "estimated_pressure", "sample_rate", "sample_count", "clock_offset",
-    "time_correction_applied", "source_filename",
+    "estimated_pressure", "sample_rate", "sample_count", "time_correction_applied",
 )
 _TYPES = (
     "string", "datetime", "datetime", "string", "string", "string", "string",
     "string", "float", "float", "float", "float", "float", "float", "float",
-    "float", "float", "integer", "float", "float", "string",
+    "float", "float", "float", "integer", "float",
 )
 _UNITS = (
     "unitless", "iso8601", "iso8601", "unitless", "unitless", "unitless",
-    "unitless", "unitless", "degrees_north", "degrees_east", "unitless", "unitless",
+    "unitless", "unitless", "seconds", "degrees_north", "degrees_east", "unitless", "unitless",
     "degrees_north", "degrees_east", "mbar", "mbar", "hertz", "unitless",
-    "seconds", "seconds", "unitless",
+    "seconds",
 )
 _CROSSING_FIELDS = {"derived_time", "estimated_latitude", "estimated_longitude", "estimated_pressure"}
 _REQUIRED = {
-    "gps": {"measured_time", "measured_latitude", "measured_longitude", "source_filename"},
-    "pressure": {"measured_time", "measured_pressure", "source_filename"},
+    "gps": {"measured_time", "measured_latitude", "measured_longitude"},
+    "pressure": {"measured_time", "measured_pressure"},
     "downcrossing": _CROSSING_FIELDS,
     "upcrossing": _CROSSING_FIELDS,
     "waveform": {
         "derived_time", "location", "channel", "data_quality", "estimated_latitude",
         "estimated_longitude", "sample_rate", "sample_count", "time_correction_applied",
-        "source_filename",
     },
 }
 _OPTIONAL = {
-    "gps": {"clock_offset", "measured_hdop", "measured_vdop"},
+    "gps": {"measured_clock_error", "measured_hdop", "measured_vdop"},
     "pressure": {"estimated_latitude", "estimated_longitude"},
     "downcrossing": set(),
     "upcrossing": set(),
@@ -174,7 +172,7 @@ def read(
     | tuple[GeoCSVFetchResult, ...],
     *, output_timezone: str | tzinfo | None = None,
 ) -> list[pd.DataFrame]:
-    """Read MERMAID GeoCSV 1.0.0-rc4 into typed tables.
+    """Read MERMAID GeoCSV 1.0.0-rc5 into typed tables.
 
     Parameters
     ----------
@@ -371,19 +369,9 @@ def _validate_record(record, line_number):
     for name in record:
         if name not in applicable and not pd.isna(record[name]):
             raise GeoCSVError(f"line {line_number}: {name} is inapplicable to {kind}")
-    if kind in {"gps", "pressure", "waveform"}:
-        filename = record["source_filename"]
-        extensions = {"gps": (".MER", ".LOG"), "pressure": (".LOG",),
-                      "waveform": (".MER",)}[kind]
-        if (not filename.endswith(extensions) or "/" in filename or "\\" in filename
-                or not filename.rsplit(".", 1)[0]):
-            raise GeoCSVError(f"line {line_number}: invalid source_filename for {kind}")
-        if kind == "gps":
-            mer_fix = filename.endswith(".MER")
-            fields = ("measured_hdop", "measured_vdop") if mer_fix else ("clock_offset",)
-            for name in fields:
-                if not pd.isna(record[name]):
-                    raise GeoCSVError(f"line {line_number}: {name} is inapplicable to {filename}")
+    if (kind == "gps" and not pd.isna(record["measured_clock_error"])
+            and any(not pd.isna(record[name]) for name in ("measured_hdop", "measured_vdop"))):
+        raise GeoCSVError(f"line {line_number}: GPS clock error cannot occur with HDOP or VDOP")
     if kind == "pressure" and pd.isna(record["estimated_latitude"]) != pd.isna(record["estimated_longitude"]):
         raise GeoCSVError(f"line {line_number}: pressure estimated coordinates must occur together")
     if kind == "waveform":

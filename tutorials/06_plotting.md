@@ -2,7 +2,7 @@
 
 Read the included P0006 data and make two plots with pandas and Matplotlib.
 These examples run offline and perform analysis after parsing. The
-[rc4 subset](../data/fixtures/schema-1.0.0-rc4/README.md) contains the
+[rc5 subset](../data/fixtures/schema-1.0.0-rc5/README.md) contains the
 first 300 CSV data records of the producer export.
 
 Companions: [Markdown](06_plotting.md) · [Notebook](06_plotting.ipynb).
@@ -30,7 +30,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-table = geocsv.read(root / "data/fixtures/schema-1.0.0-rc4/P0006.csv")[0]
+table = geocsv.read(root / "data/fixtures/schema-1.0.0-rc5/P0006.csv")[0]
 ```
 
 ## 2. Plot pressure measurements
