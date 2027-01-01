@@ -1,10 +1,10 @@
 # MERMAID GeoCSV schema
 
-## 1.0.0-rc5 payload
+## 1.0.0-rc6 payload
 
-MERMAID GeoCSV 1.0.0-rc5 is a profile of the [GeoCSV 2.0 container](GeoCSV_v2.0.4.pdf).
-Automaid v4.14.0 writes the 20-column rc5 layout. The reader requires the
-rc5 schema declaration and column header. Schema revisions and software
+MERMAID GeoCSV 1.0.0-rc6 is a profile of the [GeoCSV 2.0 container](GeoCSV_v2.0.4.pdf).
+Automaid v4.15.0 writes the 20-column rc6 layout. The reader requires the
+rc6 schema declaration and column header. Schema revisions and software
 versions are independent.
 
 ## File and header
@@ -31,7 +31,7 @@ declaration occurs exactly once.
 | Declaration | Required value |
 | --- | --- |
 | `dataset` | `GeoCSV 2.0` |
-| `schema` | `MERMAID GeoCSV v1.0.0-rc5` |
+| `schema` | `MERMAID GeoCSV v1.0.0-rc6` |
 | `created` | File creation time in the six-digit UTC spelling below |
 | `delimiter` | Literal unquoted comma |
 | `lineterminator` | Literal unquoted backslash and letter n, `\n` |
@@ -59,7 +59,7 @@ shown in their canonical CSV spelling.
 
 ```text
 # field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,seconds,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds
-# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,float,integer,float
+# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,integer,integer,float,integer,float
 record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_clock_error,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,time_correction_applied
 ```
 
@@ -80,8 +80,8 @@ record_type,measured_time,derived_time,network,station,location,channel,data_qua
 | `measured_vdop` | float | unitless | Vertical dilution of precision from a LOG GPS fix |
 | `estimated_latitude` | float | degrees_north | Producer-estimated receiver latitude, within [−90, 90] |
 | `estimated_longitude` | float | degrees_east | Producer-estimated receiver longitude, within [−180, 180] |
-| `measured_pressure` | float | mbar | Signed gauge reading on a pressure row or nonnegative source pressure on a waveform row |
-| `estimated_pressure` | float | mbar | Nonnegative pressure proxy for the configured crossing boundary |
+| `measured_pressure` | integer | mbar | Signed gauge reading on a pressure row or nonnegative source pressure on a waveform row |
+| `estimated_pressure` | integer | mbar | Nonnegative pressure proxy for the configured crossing boundary |
 | `sample_rate` | float | hertz | Original waveform sample rate, strictly positive |
 | `sample_count` | integer | unitless | Original waveform sample count, from 1 through 2⁶³ − 1 |
 | `time_correction_applied` | float | seconds | Signed correction already added to the original waveform start |
@@ -91,6 +91,8 @@ decimal point and exponent. Conversion is to finite binary64, with rejection
 of overflow and nonzero values that underflow to zero. Integer fields accept
 digits with an optional sign and must fit a signed 64-bit integer. Numeric
 cells have no surrounding whitespace or unit suffixes.
+Automaid writes both pressure fields as whole millibars and writes populated
+`measured_hdop` and `measured_vdop` with three decimal places.
 
 ## Field applicability by record type
 
@@ -195,21 +197,21 @@ the schema and do not describe an observed instrument history.
 
 ```csv
 # dataset: GeoCSV 2.0
-# schema: MERMAID GeoCSV v1.0.0-rc5
+# schema: MERMAID GeoCSV v1.0.0-rc6
 # created: 2026-10-29T00:00:00.123456Z
 # description: Synthetic schema example; not an observed instrument history
 # producer: Synthetic test data
 # lineterminator: \n
 # delimiter: ,
 # field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,seconds,degrees_north,degrees_east,unitless,unitless,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds
-# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,float,float,float,integer,float
+# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,integer,integer,float,integer,float
 record_type,measured_time,derived_time,network,station,location,channel,data_quality,measured_clock_error,measured_latitude,measured_longitude,measured_hdop,measured_vdop,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,time_correction_applied
 gps,2026-01-01T12:00:00.000000Z,,MH,PTEST,,,,2.000000,-20.123456,-150.654321,,,,,,,,,
 pressure,2026-01-01T12:00:01.000000Z,,MH,PTEST,,,,,,,,,,,1013,,,,
 downcrossing,,2026-01-01T12:10:00.000000Z,MH,PTEST,,,,,,,,,-20.123500,-150.654400,,5000,,,
 waveform,,2026-01-01T12:20:00.250000Z,MH,PTEST,  ,BDH,Q,,,,,,-20.123600,-150.654500,123400,,20.000000,2000,-0.750000
 upcrossing,,2026-01-01T13:00:00.000000Z,MH,PTEST,,,,,,,,,-20.124000,-150.655000,,5000,,,
-gps,2026-01-01T13:10:00.000000Z,,MH,PTEST,,,,,-20.124100,-150.655100,0.6,0.92,,,,,,,
+gps,2026-01-01T13:10:00.000000Z,,MH,PTEST,,,,,-20.124100,-150.655100,0.600,0.920,,,,,,,
 gps,2026-01-01T14:00:00.000000Z,,MH,PTEST,,,,-1.000000,-20.124200,-150.655200,,,,,,,,,
 waveform,,2026-01-01T14:20:01.500000Z,MH,PTEST,01,BDH,D,,,,,,-20.124300,-150.655300,,,20.000000,2400,1.500000
 ```
@@ -245,6 +247,6 @@ leaves the offset empty.
 | Mixed networks or stations in one file | Reject |
 | Wrong timestamp precision, invalid date or missing or alternate UTC designator | Reject |
 
-The [rc5 fixture subsets](../data/fixtures/schema-1.0.0-rc5/README.md) contain
+The [rc6 fixture subsets](../data/fixtures/schema-1.0.0-rc6/README.md) contain
 representative measurement and waveform rows, including an observed
 acquisition-board reset, with mappings to the full source exports.

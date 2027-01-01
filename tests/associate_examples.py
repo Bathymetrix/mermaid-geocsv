@@ -9,7 +9,7 @@ import pytest
 from mermaid import geocsv
 
 
-SYNTHETIC_SOURCE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc5/synthetic.csv'
+SYNTHETIC_SOURCE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc6/synthetic.csv'
 TIMES = {'SYN01': '2025-01-01T00:00:00.123456000Z',
          'SYN02': '2025-01-01T00:00:01.120Z',
          'SYN03': '2025-01-01T00:00:02Z',

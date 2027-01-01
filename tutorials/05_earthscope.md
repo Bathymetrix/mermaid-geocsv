@@ -20,9 +20,9 @@ examples from the repository root, `docs/`, or `tutorials/`. The live waveform
 requests require internet access. The GeoCSV subset and original references
 are local. Tutorial tests replay [saved EarthScope responses](../data/fixtures/P0006/waveforms/manifest.json).
 
-## 1. Open the matching rc5 GeoCSV fixture
+## 1. Open the matching rc6 GeoCSV fixture
 
-The [P0006 subset](../data/fixtures/schema-1.0.0-rc5/README.md) retains the
+The [P0006 subset](../data/fixtures/schema-1.0.0-rc6/README.md) retains the
 original export indices of the three detections and nearby candidate rows.
 
 ```python
@@ -33,7 +33,7 @@ root = Path.cwd()
 if root.name in {"docs", "tutorials"}:
     root = root.parent
 
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc5/P0006.csv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc6/P0006.csv")
 table = tables[0]
 print(table.loc[[98, 169, 239], ["derived_time", "sample_count"]])
 ```

@@ -126,7 +126,7 @@ class GeoCSVError(ValueError):
     """Error raised for invalid or unsupported GeoCSV content."""
 
 
-_SCHEMA_VERSION = "1.0.0-rc5"
+_SCHEMA_VERSION = "1.0.0-rc6"
 _COLUMNS = (
     "record_type", "measured_time", "derived_time", "network", "station", "location",
     "channel", "data_quality", "measured_clock_error", "measured_latitude", "measured_longitude",
@@ -136,7 +136,7 @@ _COLUMNS = (
 _TYPES = (
     "string", "datetime", "datetime", "string", "string", "string", "string",
     "string", "float", "float", "float", "float", "float", "float", "float",
-    "float", "float", "float", "integer", "float",
+    "integer", "integer", "float", "integer", "float",
 )
 _UNITS = (
     "unitless", "iso8601", "iso8601", "unitless", "unitless", "unitless",
@@ -172,7 +172,7 @@ def read(
     | tuple[GeoCSVFetchResult, ...],
     *, output_timezone: str | tzinfo | None = None,
 ) -> list[pd.DataFrame]:
-    """Read MERMAID GeoCSV 1.0.0-rc5 into typed tables.
+    """Read MERMAID GeoCSV 1.0.0-rc6 into typed tables.
 
     Parameters
     ----------

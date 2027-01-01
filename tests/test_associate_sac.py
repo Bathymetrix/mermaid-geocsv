@@ -21,7 +21,7 @@ EXAMPLES = json.loads((FIXTURES / "manifest.json").read_text())["examples"]
 
 @pytest.fixture(scope="module")
 def producer_tables():
-    return geocsv.read(ROOT / "data/fixtures/schema-1.0.0-rc5/P0006.csv")
+    return geocsv.read(ROOT / "data/fixtures/schema-1.0.0-rc6/P0006.csv")
 
 
 def event(producer_tables):
@@ -172,7 +172,7 @@ def test_invalid_sac_depth_scale_fails_without_mutation(producer_tables, scale, 
                          ids=["just-above-limit", "float32-overflow"])
 def test_pressure_above_sac_limit_raises_without_mutation(producer_tables, pressure):
     trace, table = event(producer_tables)
-    table.loc[:, "measured_pressure"] = pressure
+    table["measured_pressure"] = pressure
     before = trace.copy()
 
     with pytest.raises(ValueError, match="measured_pressure.*1,125,000 mbar"):
@@ -274,7 +274,7 @@ def combined_window(pressures):
     table, = geocsv.read(SYNTHETIC_SOURCE)
     table = table.loc[[1, 7, 8]].copy()
     table.loc[1, "data_quality"] = "D"
-    table["measured_pressure"] = pd.array(pressures, dtype="Float64")
+    table["measured_pressure"] = pd.array(pressures, dtype="Int64")
     table.loc[8, "derived_time"] = table.loc[1, "derived_time"] + pd.Timedelta(milliseconds=350)
     trace = synthetic_trace()
     trace.data = np.arange(12, dtype=np.float32)

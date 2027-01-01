@@ -48,7 +48,7 @@ have SNCL `MH.P0006.00.BDH` on 2018-07-06:
 | Complete GeoCSV source index 101, DET | 01:49:28.613000 | 4,736 | Q |
 | Saved EarthScope response | 01:49:28.613021 | 4,800 | M |
 
-Indices refer to the shared [P0006 subset](../data/fixtures/schema-1.0.0-rc5/README.md).
+Indices refer to the shared [P0006 subset](../data/fixtures/schema-1.0.0-rc6/README.md).
 Local original MiniSEED starts are 01:49:28.590640 for REQ and
 01:49:28.613021 for DET. The response sample array equals neither original;
 the rechecked response bytes equal the earlier saved response. Its original

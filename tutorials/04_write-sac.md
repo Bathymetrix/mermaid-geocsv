@@ -33,7 +33,7 @@ if root.name in {"docs", "tutorials"}:
 example_dir = root / "data/fixtures/P0006/waveforms"
 waveform_path = example_dir / "20180629T170731.06_5B3F1904.MER.DET.WLT5.mseed"
 trace = read_waveforms(str(waveform_path))[0]
-tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc5/P0006.csv")
+tables = geocsv.read(root / "data/fixtures/schema-1.0.0-rc6/P0006.csv")
 geocsv.associate(trace, tables, create_sac_header=True)
 print(trace.stats.sac)
 ```
@@ -43,7 +43,7 @@ standard headers and adds station latitude, longitude, and approximate MERMAID
 station depth. Each pressure-derived depth is `measured_pressure / mbar_per_meter`.
 For a combined window, the anchor supplies latitude and longitude, and `stdp`
 is the arithmetic mean of the available depths from the coverage rows.
-The rc5 export leaves `stel` undefined.
+The rc6 export leaves `stel` undefined.
 Depth is in metres positive downward. `mbar_per_meter` defaults to 100.0 and
 accepts a finite positive scale for the depth projection.
 The projection accepts pressure from 0 to 1,125,000 mbar (1,125 bar) and

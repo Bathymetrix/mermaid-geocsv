@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import FrozenInstanceError, replace
+from decimal import Decimal
 from pathlib import Path
 import csv
 import hashlib
@@ -13,9 +14,9 @@ import pandas as pd
 import pytest
 from mermaid import geocsv
 
-FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc5/example.csv'
+FIXTURE = Path(__file__).parent / 'fixtures/schema-1.0.0-rc6/example.csv'
 ROOT = Path(__file__).parents[1]
-PRODUCER_FIXTURES = ROOT / "data/fixtures/schema-1.0.0-rc5"
+PRODUCER_FIXTURES = ROOT / "data/fixtures/schema-1.0.0-rc6"
 
 
 def payload(edit_records=None, headers=None):
@@ -49,6 +50,8 @@ def test_complete_example_types_order_and_provenance(tmp_path):
     assert table.index.equals(pd.RangeIndex(8, name='source_index'))
     assert str(table.measured_time.dtype) == 'datetime64[ns, UTC]'
     assert table.sample_count.dtype == 'Int64'
+    assert table.measured_pressure.dtype == 'Int64'
+    assert table.estimated_pressure.dtype == 'Int64'
     assert all(table[name].dtype == 'Float64' for name in ['measured_latitude', 'estimated_latitude', 'measured_clock_error'])
     assert table.location.loc[3] == '  '
     assert table.location.loc[7] == '01'
@@ -57,11 +60,13 @@ def test_complete_example_types_order_and_provenance(tmp_path):
     assert table.time_correction_applied.loc[7] == 1.5
     metadata = table.attrs['geocsv']
     assert metadata.source_path == source.resolve()
-    assert metadata.schema_version == '1.0.0-rc5'
+    assert metadata.schema_version == '1.0.0-rc6'
     assert metadata.created == '2026-10-29T00:00:00.123456Z'
     assert metadata.field_types['record_type'] == 'string'
     assert metadata.field_units['measured_clock_error'] == 'seconds'
     assert metadata.field_units['measured_pressure'] == 'mbar'
+    assert metadata.field_types['measured_pressure'] == 'integer'
+    assert metadata.field_types['estimated_pressure'] == 'integer'
     assert dict(metadata.datetime_resolution_ns['measured_time']) == dict.fromkeys([0, 1, 5, 6], 1000)
     assert dict(metadata.datetime_resolution_ns['derived_time']) == dict.fromkeys([2, 3, 4, 7], 1000)
     assert metadata.line_numbers[0] == 11
@@ -174,6 +179,16 @@ def test_signed_gauge_measurement_is_preserved_without_changing_depth_rules():
         geocsv.read(payload(edit_records=lambda records: records[3].__setitem__(records[0].index('estimated_pressure'), '-1')))
 
 
+@pytest.mark.parametrize('row,field', [(2, 'measured_pressure'), (3, 'estimated_pressure')])
+@pytest.mark.parametrize('value', ['1000.0', '1000.5', '1e3'])
+def test_pressure_requires_integer_spelling(row, field, value):
+    def edit(records):
+        records[row][records[0].index(field)] = value
+
+    with pytest.raises(geocsv.GeoCSVError, match=f"{field}.*base-ten integer"):
+        geocsv.read(payload(edit_records=edit))
+
+
 @pytest.mark.parametrize('year', ['0001', '9999'])
 def test_valid_gregorian_epochs_outside_nanosecond_storage_range(year):
     stamp = f'{year}-01-01T12:00:00.123456Z'
@@ -183,15 +198,15 @@ def test_valid_gregorian_epochs_outside_nanosecond_storage_range(year):
     assert table.measured_time.iloc[0].microsecond == 123456
 
 
-@pytest.mark.parametrize('declaration', [b'unknown schema', b'MERMAID GeoCSV v1.0.0-rc4'])
+@pytest.mark.parametrize('declaration', [b'unknown schema', b'MERMAID GeoCSV v1.0.0-rc5'])
 def test_unsupported_schema_declaration_rejected(declaration):
     with pytest.raises(geocsv.GeoCSVError, match='line 2: unsupported schema') as exc:
-        geocsv.read(payload().replace(b'MERMAID GeoCSV v1.0.0-rc5', declaration))
+        geocsv.read(payload().replace(b'MERMAID GeoCSV v1.0.0-rc6', declaration))
     assert declaration.decode() in str(exc.value)
-    assert 'Expected MERMAID GeoCSV v1.0.0-rc5' in str(exc.value)
+    assert 'Expected MERMAID GeoCSV v1.0.0-rc6' in str(exc.value)
 
 
-def test_rc5_requires_record_type_header():
+def test_rc6_requires_record_type_header():
     with pytest.raises(geocsv.GeoCSVError, match='column header differs'):
         geocsv.read(payload().replace(b'\nrecord_type,', b'\ntype,', 1))
 
@@ -219,7 +234,7 @@ def test_field_list_padding_and_unquoted_delimiter():
         geocsv.read(content.replace(b'# lineterminator: \\n', b"# lineterminator: '\\n'"))
 
 
-def test_rc5_fixtures_preserve_archived_record_values():
+def test_rc6_fixtures_preserve_archived_record_values():
     manifest = json.loads((PRODUCER_FIXTURES / "manifest.json").read_text())
     source_directory = (PRODUCER_FIXTURES / manifest["source_manifest"]).parent
     for entry in [*manifest["files"], manifest["measurement_example"]]:
@@ -232,8 +247,10 @@ def test_rc5_fixtures_preserve_archived_record_values():
         )
         assert len(old_records) == len(new_records)
         for old, new in zip(old_records, new_records):
-            del old["source_filename"]
-            old["measured_clock_error"] = old.pop("clock_offset")
+            for field in ("measured_hdop", "measured_vdop"):
+                if old[field]:
+                    assert Decimal(old[field]) == Decimal(new[field])
+                    old[field] = format(Decimal(old[field]), ".3f")
             assert new == old
 
 
@@ -246,14 +263,15 @@ def test_read_producer_fixtures_preserves_provenance_and_dtypes():
         assert hashlib.sha256(content).hexdigest() == entry["sha256"]
         table, = geocsv.read(path)
         metadata = table.attrs["geocsv"]
-        assert metadata.schema_version == "1.0.0-rc5"
+        assert metadata.schema_version == "1.0.0-rc6"
         assert metadata.created == manifest["created"]
         assert table.index.equals(pd.RangeIndex(len(table), name="source_index"))
         for name in ("measured_time", "derived_time"):
             assert str(table[name].dtype) == "datetime64[ns, UTC]"
             assert set(metadata.datetime_resolution_ns[name]) == set(table.index[table[name].notna()])
         assert str(table["sample_count"].dtype) == "Int64"
-        assert str(table["measured_pressure"].dtype) == "Float64"
+        assert str(table["measured_pressure"].dtype) == "Int64"
+        assert str(table["estimated_pressure"].dtype) == "Int64"
         assert str(table["measured_hdop"].dtype) == "Float64"
         assert str(table["measured_vdop"].dtype) == "Float64"
         assert str(table["measured_clock_error"].dtype) == "Float64"

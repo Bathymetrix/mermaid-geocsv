@@ -17,7 +17,7 @@ from mermaid import geocsv
 
 FIXTURE = Path(__file__).parent / "fixtures/association/P0006_20180713_earthscope"
 MANIFEST = json.loads((FIXTURE / "manifest.json").read_text())
-PRODUCER_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc5"
+PRODUCER_FIXTURES = Path(__file__).parents[1] / "data/fixtures/schema-1.0.0-rc6"
 
 
 @pytest.mark.parametrize("allow_trimmed_or_merged", [False, True], ids=["strict", "anchor"])

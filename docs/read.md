@@ -1,7 +1,7 @@
 # read
 
 `geocsv.read(source, *, output_timezone=None)` parses
-[MERMAID GeoCSV 1.0.0-rc5](../reference/format-spec.md) and returns a list of
+[MERMAID GeoCSV 1.0.0-rc6](../reference/format-spec.md) and returns a list of
 pandas DataFrames, one table per file in input order. A single file still
 returns a list.
 
@@ -17,7 +17,7 @@ no download provenance. Pass bare paths or bytes individually.
 ```python
 from mermaid import geocsv
 
-table, = geocsv.read("data/fixtures/schema-1.0.0-rc5/P0006.csv")
+table, = geocsv.read("data/fixtures/schema-1.0.0-rc6/P0006.csv")
 waveform_table = table.loc[table["record_type"].eq("waveform")]
 ```
 
@@ -47,7 +47,7 @@ Each freshly parsed table has an immutable `GeoCSVMetadata` value at
 
 | Attribute | Value |
 | --- | --- |
-| `schema_version` | Exact payload revision, `1.0.0-rc5` |
+| `schema_version` | Exact payload revision, `1.0.0-rc6` |
 | `created` | Literal six-digit UTC creation timestamp after header padding removal |
 | `source_path` | Resolved absolute path opened by the reader, or `None` for in-memory input |
 | `download` | Immutable retrieval provenance for a fetch result, or `None` for bare paths and bytes |

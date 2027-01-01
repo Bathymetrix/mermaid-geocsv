@@ -22,7 +22,7 @@ records request URLs/parameters, retrieval times based on file modification
 times immediately after saving, response hashes, and parsed waveform headers.
 The recorded requests used millisecond-resolution GeoCSV starts and the
 declared sample rates. The current tutorial computes its bounds from the
-six-digit rc5 starts and rates. For these examples, both tutorial bounds are
+six-digit rc6 starts and rates. For these examples, both tutorial bounds are
 about 0.095–0.624 ms later than the recorded bounds. The offline tests check the
 tutorial's request arguments and replay the saved bytes from the original
 requests without trimming or rewriting them. The manifest preserves the exact
@@ -33,7 +33,7 @@ carry quality M and originals carry Q. Their identity, rate, count, and samples
 agree exactly. Download-minus-original start differences are −6 µs, 0 µs, and
 −1 µs for the segments at GeoCSV indices 98, 169, and 239 respectively. The manifest records them in
 integer nanoseconds, and the tutorial checks them explicitly without changing
-any timing. Their cause is not established. Current tests associate all three as `single_segment` using the [rc5 P0006 prefix](../../schema-1.0.0-rc5/P0006.csv), which retains their source indices.
+any timing. Their cause is not established. Current tests associate all three as `single_segment` using the [rc6 P0006 prefix](../../schema-1.0.0-rc6/P0006.csv), which retains their source indices.
 
 SAC files are independent output comparison references, never association
 inputs. Their samples agree with the downloaded counts at SAC float32
